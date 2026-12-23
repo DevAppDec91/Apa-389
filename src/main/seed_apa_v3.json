@@ -1,0 +1,1154 @@
+{
+ "source": "APA-V3.xlsm, feuille Config (référentiel des APA, étalonnage, seuils, dossiers ; destinataires : import Excel dans l'application)",
+ "apa": [
+  {
+   "id": "apa-9d1b6a865da6",
+   "installation": "INB 35",
+   "nom": "A01 Bat 387 Hall camion",
+   "sara_id": 36,
+   "actif": 1
+  },
+  {
+   "id": "apa-a4a1d0609ca6",
+   "installation": "INB 35",
+   "nom": "A02 Bat387 Pièce 15A couloir",
+   "sara_id": 37,
+   "actif": 1
+  },
+  {
+   "id": "apa-b3095829051b",
+   "installation": "INB 35",
+   "nom": "A03 Bat 387 Pièce 15C",
+   "sara_id": 38,
+   "actif": 1
+  },
+  {
+   "id": "apa-aa96f78bee54",
+   "installation": "INB 35",
+   "nom": "A04 Bat 387 Pièce 114",
+   "sara_id": 39,
+   "actif": 1
+  },
+  {
+   "id": "apa-fc0032d0756a",
+   "installation": "INB 35",
+   "nom": "A05 Bat387 Pièce 115 couloir",
+   "sara_id": 40,
+   "actif": 1
+  },
+  {
+   "id": "apa-9fc90a619270",
+   "installation": "INB 35",
+   "nom": "A09 Bat387 Pièce 14A couloir",
+   "sara_id": 44,
+   "actif": 1
+  },
+  {
+   "id": "apa-d042b5cf2a3e",
+   "installation": "INB 35",
+   "nom": "A10 Bat 387S Pièce 55",
+   "sara_id": 45,
+   "actif": 1
+  },
+  {
+   "id": "apa-04302e8be794",
+   "installation": "INB 35",
+   "nom": "A11 Bat 387S Pièce 59",
+   "sara_id": 46,
+   "actif": 1
+  },
+  {
+   "id": "apa-8f2074d18ba9",
+   "installation": "INB 35",
+   "nom": "A12 Bat 387S Pièce 151",
+   "sara_id": 47,
+   "actif": 1
+  },
+  {
+   "id": "apa-eb8fdbbd65e9",
+   "installation": "INB 35",
+   "nom": "A13 Bat 387S Pièce 158D",
+   "sara_id": 48,
+   "actif": 1
+  },
+  {
+   "id": "apa-a1818bb5b293",
+   "installation": "INB 35",
+   "nom": "A14 Bat 387S Pièce 257 BàG",
+   "sara_id": 49,
+   "actif": 1
+  },
+  {
+   "id": "apa-8f93335d0acf",
+   "installation": "INB 35",
+   "nom": "A15 Bat 393B Pièce 21C",
+   "sara_id": 50,
+   "actif": 1
+  },
+  {
+   "id": "apa-b24774ab96ff",
+   "installation": "INB 35",
+   "nom": "A16 Bat 393B Pièce 2E Hall TFA",
+   "sara_id": 51,
+   "actif": 1
+  },
+  {
+   "id": "apa-efcab7d59b68",
+   "installation": "INB 35",
+   "nom": "A17 Bat 393B Pièce 4E Hall HA4",
+   "sara_id": 52,
+   "actif": 1
+  },
+  {
+   "id": "apa-ee7ad880417a",
+   "installation": "INB 35",
+   "nom": "A18 Bat 393D MA502 Hors SAS",
+   "sara_id": 53,
+   "actif": 1
+  },
+  {
+   "id": "apa-6f933b844fbe",
+   "installation": "INB 35",
+   "nom": "A20 Bat 393 Fosse 99",
+   "sara_id": 55,
+   "actif": 1
+  },
+  {
+   "id": "apa-25ea31c0d0d8",
+   "installation": "INB 35",
+   "nom": "A21 Bat 393F Batmobile Pièce 2",
+   "sara_id": 56,
+   "actif": 1
+  },
+  {
+   "id": "apa-d38f9e418c99",
+   "installation": "INB 35",
+   "nom": "A22 Bat 393F Batmobile Pièce 4",
+   "sara_id": 57,
+   "actif": 1
+  },
+  {
+   "id": "apa-b8d9704d98b8",
+   "installation": "INB 35",
+   "nom": "A23 Bat 393F Batmobile Pièce 8",
+   "sara_id": 58,
+   "actif": 1
+  },
+  {
+   "id": "apa-e12d3d325234",
+   "installation": "INB 35",
+   "nom": "A24 Bat 387R Pièce 133",
+   "sara_id": 59,
+   "actif": 1
+  },
+  {
+   "id": "apa-56cce2bbb6f9",
+   "installation": "INB 49 LHA - ADEC",
+   "nom": "A07 Bat 459 p10.10 Sortie ZAV",
+   "sara_id": 71,
+   "actif": 1
+  },
+  {
+   "id": "apa-08c8775b9228",
+   "installation": "INB 49 LHA - ADEC",
+   "nom": "A08 Bat 459 p10.11 Sortie ZAR",
+   "sara_id": 72,
+   "actif": 1
+  },
+  {
+   "id": "apa-1125ed2a9b46",
+   "installation": "INB 49 LHA - ADEC",
+   "nom": "A06 Bat 459 p10.18 Sas filtre",
+   "sara_id": 73,
+   "actif": 1
+  },
+  {
+   "id": "apa-c6381ab6db84",
+   "installation": "INB 49 LHA - ADEC",
+   "nom": "A04 Bat 459 p12.13 Cellule 12",
+   "sara_id": 76,
+   "actif": 1
+  },
+  {
+   "id": "apa-ca10f970eb54",
+   "installation": "INB 49 LHA - ADEC",
+   "nom": "A01 Bat 459 p7.13 C7 paillasse",
+   "sara_id": 79,
+   "actif": 1
+  },
+  {
+   "id": "apa-db86837e82bc",
+   "installation": "INB 49 LHA - ADEC",
+   "nom": "A02 Bat 459 p7.13 C7 stockage",
+   "sara_id": 80,
+   "actif": 1
+  },
+  {
+   "id": "apa-c8cfe91ef362",
+   "installation": "INB 49 LHA - ADEC",
+   "nom": "A03 Bat459 p00.37 Vestiaire LS",
+   "sara_id": 81,
+   "actif": 1
+  },
+  {
+   "id": "apa-32bbb5662106",
+   "installation": "INB 49 LHA - ADEC",
+   "nom": "A05 Bat 459 p16.13 Cellule 16",
+   "sara_id": 85,
+   "actif": 1
+  },
+  {
+   "id": "apa-e5b5a237c236",
+   "installation": "INB 49 LHA - ADEC",
+   "nom": "A09 Bat 459 p6.13 Entrepo futs",
+   "sara_id": 89,
+   "actif": 1
+  },
+  {
+   "id": "apa-c67f61e9a734",
+   "installation": "INB 49 LHA - ADEC",
+   "nom": "A01 Bat 463 p3",
+   "sara_id": 183,
+   "actif": 1
+  },
+  {
+   "id": "apa-63ec91b844c9",
+   "installation": "I1000 test Lot 0",
+   "nom": "APA1",
+   "sara_id": 189,
+   "actif": 1
+  },
+  {
+   "id": "apa-6818561432fa",
+   "installation": "I1000 test Lot 0",
+   "nom": "APA2",
+   "sara_id": 190,
+   "actif": 1
+  },
+  {
+   "id": "apa-3ced8c2734e8",
+   "installation": "I1000 test Lot 0",
+   "nom": "APA3",
+   "sara_id": 191,
+   "actif": 1
+  },
+  {
+   "id": "apa-3fc0f1d3123a",
+   "installation": "I128 Bat 450 - DPC Lot 20",
+   "nom": "A2 Bat 450 Pièce 81",
+   "sara_id": 192,
+   "actif": 1
+  },
+  {
+   "id": "apa-4aef1decc789",
+   "installation": "I128 Bat 450 - DPC Lot 20",
+   "nom": "A3 Bat 450 Pièce 81a",
+   "sara_id": 193,
+   "actif": 1
+  },
+  {
+   "id": "apa-5c697d005552",
+   "installation": "I128 Bat 450 - DPC Lot 20",
+   "nom": "A4 Bat 450 Pièce 81",
+   "sara_id": 194,
+   "actif": 1
+  },
+  {
+   "id": "apa-02c3a3302aaa",
+   "installation": "I128 Bat 450 - DPC Lot 20",
+   "nom": "A5 Bat 450 Pièce 88",
+   "sara_id": 195,
+   "actif": 1
+  },
+  {
+   "id": "apa-9297b28d0f7b",
+   "installation": "I21 Bat 516 - 534 Lot 2",
+   "nom": "516-13",
+   "sara_id": 216,
+   "actif": 1
+  },
+  {
+   "id": "apa-79a035c0f854",
+   "installation": "I21 Bat 516 - 534 Lot 2",
+   "nom": "516-15",
+   "sara_id": 217,
+   "actif": 1
+  },
+  {
+   "id": "apa-7954d20aee97",
+   "installation": "I21 Bat 516 - 534 Lot 2",
+   "nom": "516-17",
+   "sara_id": 218,
+   "actif": 1
+  },
+  {
+   "id": "apa-13032aead491",
+   "installation": "I27 Bat 391 - DPC Lot 19",
+   "nom": "A07 Bat 391 Pièce 57",
+   "sara_id": 219,
+   "actif": 1
+  },
+  {
+   "id": "apa-4a94cb9b01e2",
+   "installation": "I27 Bat 391 - DPC Lot 19",
+   "nom": "A08 Bat 391 Pièce 57",
+   "sara_id": 220,
+   "actif": 1
+  },
+  {
+   "id": "apa-2c22858978ad",
+   "installation": "I27 Bat 391 - DPC Lot 19",
+   "nom": "A09 Bat 391 Pièce 58",
+   "sara_id": 221,
+   "actif": 1
+  },
+  {
+   "id": "apa-cd4bd4e54a86",
+   "installation": "I27 Bat 391 - DPC Lot 19",
+   "nom": "A10 Bat 391 Pièce 58",
+   "sara_id": 222,
+   "actif": 1
+  },
+  {
+   "id": "apa-b9c510312f63",
+   "installation": "I27 Bat 391 - DPC Lot 19",
+   "nom": "A11 Bat 391 Pièce 59",
+   "sara_id": 223,
+   "actif": 1
+  },
+  {
+   "id": "apa-cb37c9b0c0b2",
+   "installation": "I27 Bat 391 - DPC Lot 19",
+   "nom": "A12 Bat 391 Pièce 6E",
+   "sara_id": 224,
+   "actif": 1
+  },
+  {
+   "id": "apa-8d56db95e230",
+   "installation": "I27 Bat 391 - DPC Lot 19",
+   "nom": "A13 Bat 391 Pièce 59",
+   "sara_id": 225,
+   "actif": 1
+  },
+  {
+   "id": "apa-6b82297d821e",
+   "installation": "I27 Bat 391 - DPC Lot 19",
+   "nom": "A14 Bat 391 Pièce 24A",
+   "sara_id": 226,
+   "actif": 1
+  },
+  {
+   "id": "apa-cdbb2768b10e",
+   "installation": "I27 Bat 391 - DPC Lot 19",
+   "nom": "A15 Bat 391 Pièce 24A",
+   "sara_id": 227,
+   "actif": 1
+  },
+  {
+   "id": "apa-ed81fab80e1f",
+   "installation": "I90 Bt 142 Lot 27",
+   "nom": "A01 Bat 142 p 06",
+   "sara_id": 228,
+   "actif": 1
+  },
+  {
+   "id": "apa-624ea121f2b8",
+   "installation": "I90 Bt 142 Lot 27",
+   "nom": "A02 Bat 142 p 14",
+   "sara_id": 229,
+   "actif": 1
+  },
+  {
+   "id": "apa-789a11b98f4d",
+   "installation": "I90 Bt 142 Lot 27",
+   "nom": "A03 Bat 142 p 111",
+   "sara_id": 230,
+   "actif": 1
+  },
+  {
+   "id": "apa-0890d16c1056",
+   "installation": "I62 Bat 528 SB2SM Lot 25",
+   "nom": "Bat 528 - piece 236B",
+   "sara_id": 231,
+   "actif": 1
+  },
+  {
+   "id": "apa-65772afcb349",
+   "installation": "I17 Bt 524-388-SPR Lots 68-69",
+   "nom": "Bat 388 - piece 402A",
+   "sara_id": 232,
+   "actif": 1
+  },
+  {
+   "id": "apa-18d1c8244c80",
+   "installation": "I60 Bt 455-SRMA Lot 79",
+   "nom": "Bat 453 - piece 021",
+   "sara_id": 233,
+   "actif": 1
+  },
+  {
+   "id": "apa-f7c2cb1ec4d9",
+   "installation": "I60 Bt 455-SRMA Lot 79",
+   "nom": "Bat 453 - piece 021 hotte ventilee",
+   "sara_id": 234,
+   "actif": 1
+  },
+  {
+   "id": "apa-05cc9d153416",
+   "installation": "I60 Bt 455-SRMA Lot 79",
+   "nom": "Bat 453 - piece 022",
+   "sara_id": 235,
+   "actif": 1
+  },
+  {
+   "id": "apa-cf27142d348f",
+   "installation": "I84 LPS Lot 28",
+   "nom": "laboratoire p17",
+   "sara_id": 237,
+   "actif": 1
+  },
+  {
+   "id": "apa-3b2823f7431a",
+   "installation": "I84 LPS Lot 28",
+   "nom": "zone chaude p18",
+   "sara_id": 238,
+   "actif": 1
+  },
+  {
+   "id": "apa-f37570729dd7",
+   "installation": "INB 72",
+   "nom": "A02 Bat 108 Pièce 2 MASSIF",
+   "sara_id": 240,
+   "actif": 1
+  },
+  {
+   "id": "apa-80d90f3522b9",
+   "installation": "INB 72",
+   "nom": "A03 Bat 108 p2 Sas poussée",
+   "sara_id": 241,
+   "actif": 1
+  },
+  {
+   "id": "apa-b1e194c7108e",
+   "installation": "INB 72",
+   "nom": "A04 Bat 108 Pièce 2 PRECIS",
+   "sara_id": 242,
+   "actif": 1
+  },
+  {
+   "id": "apa-895bcac8bcce",
+   "installation": "INB 72",
+   "nom": "A05 Bat 114 Pièce 2 PUITS",
+   "sara_id": 243,
+   "actif": 1
+  },
+  {
+   "id": "apa-e2328c65011d",
+   "installation": "INB 72",
+   "nom": "A06 Bt114 P 2 chapelle SACHA",
+   "sara_id": 244,
+   "actif": 1
+  },
+  {
+   "id": "apa-d0821a2d3234",
+   "installation": "INB 72",
+   "nom": "A07 Bt114 P2 cellule SACHA",
+   "sara_id": 245,
+   "actif": 1
+  },
+  {
+   "id": "apa-67d692962343",
+   "installation": "INB 72",
+   "nom": "A08 Bat 114 Pièce 1E piscine",
+   "sara_id": 246,
+   "actif": 1
+  },
+  {
+   "id": "apa-ee2ee9aa7d2b",
+   "installation": "INB 72",
+   "nom": "A09 Bt116 P14 Atelier béton",
+   "sara_id": 247,
+   "actif": 1
+  },
+  {
+   "id": "apa-d6748dfa6c2b",
+   "installation": "INB 72",
+   "nom": "A10 Bt116 P12 poste cmde béton",
+   "sara_id": 248,
+   "actif": 1
+  },
+  {
+   "id": "apa-10ca81ca9005",
+   "installation": "INB 72",
+   "nom": "A11 Bat 116 Pièce 7E hall futs",
+   "sara_id": 249,
+   "actif": 1
+  },
+  {
+   "id": "apa-8c9ef7ecc147",
+   "installation": "INB 72",
+   "nom": "A12 Bat 116 P6 hall ventilé",
+   "sara_id": 250,
+   "actif": 1
+  },
+  {
+   "id": "apa-23ddc530f2be",
+   "installation": "INB 72",
+   "nom": "A13 Bat 116 P5c four à plomb",
+   "sara_id": 251,
+   "actif": 1
+  },
+  {
+   "id": "apa-a264a22720c9",
+   "installation": "INB 72",
+   "nom": "A14 Bat 116 Pièce 5F sas 5F",
+   "sara_id": 252,
+   "actif": 1
+  },
+  {
+   "id": "apa-0e0d620eaea9",
+   "installation": "INB 72",
+   "nom": "A15 Bat 118 P6 lixiviation",
+   "sara_id": 253,
+   "actif": 1
+  },
+  {
+   "id": "apa-d6a9876650ab",
+   "installation": "INB 72",
+   "nom": "A16 Bat 118 Pièce 5 local LCS",
+   "sara_id": 254,
+   "actif": 1
+  },
+  {
+   "id": "apa-9026d20479af",
+   "installation": "INB 72",
+   "nom": "A17 Bat 118 Pièce 3 SEMSA",
+   "sara_id": 255,
+   "actif": 1
+  },
+  {
+   "id": "apa-376987c9844c",
+   "installation": "INB 72",
+   "nom": "A18 Bat 120 P7E SAS CAMION",
+   "sara_id": 256,
+   "actif": 1
+  },
+  {
+   "id": "apa-1db739656a17",
+   "installation": "INB 72",
+   "nom": "A19 Bt120 P10B ZARescalier RCB",
+   "sara_id": 257,
+   "actif": 1
+  },
+  {
+   "id": "apa-d510c0767fba",
+   "installation": "INB 72",
+   "nom": "A20 Bt120 P10B ZARchapelle RCB",
+   "sara_id": 258,
+   "actif": 1
+  },
+  {
+   "id": "apa-e893818e0001",
+   "installation": "INB 72",
+   "nom": "A21 Bt120 P13 ZAV cellule HA",
+   "sara_id": 259,
+   "actif": 1
+  },
+  {
+   "id": "apa-f6bb151520a3",
+   "installation": "INB 72",
+   "nom": "A22 Bt120 P14 ZAV cellule RCB",
+   "sara_id": 260,
+   "actif": 1
+  },
+  {
+   "id": "apa-be11e65e9267",
+   "installation": "INB 101 ORPHEE",
+   "nom": "- 5,5 m EST",
+   "sara_id": 262,
+   "actif": 1
+  },
+  {
+   "id": "apa-0c044aec6ab3",
+   "installation": "INB 101 ORPHEE",
+   "nom": "- 5,5 m OUEST",
+   "sara_id": 263,
+   "actif": 1
+  },
+  {
+   "id": "apa-b9b3df48ad06",
+   "installation": "I1000 test Lot 0",
+   "nom": "A1 Essai1",
+   "sara_id": 264,
+   "actif": 1
+  },
+  {
+   "id": "apa-d12a51f1ebc6",
+   "installation": "I151 DEDIP Lot 34",
+   "nom": "A16 Bat 534 Pièce 43",
+   "sara_id": 265,
+   "actif": 1
+  },
+  {
+   "id": "apa-f0c07f9090ec",
+   "installation": "IRSN-SCA Bt 389",
+   "nom": "A01 Bat 389 p51 - BàG",
+   "sara_id": 269,
+   "actif": 1
+  },
+  {
+   "id": "apa-bf77b77c09ea",
+   "installation": "IRSN-SCA Bt 389",
+   "nom": "A02 Bat 389 p59 - Cuve active",
+   "sara_id": 270,
+   "actif": 1
+  },
+  {
+   "id": "apa-e840a4bb8f52",
+   "installation": "IRSN-PERSEE Bat 461",
+   "nom": "A03 Bat 461 p10B",
+   "sara_id": 271,
+   "actif": 1
+  },
+  {
+   "id": "apa-553038cd395a",
+   "installation": "IRSN-PERSEE Bat 461",
+   "nom": "A05 Bat 461 p16",
+   "sara_id": 272,
+   "actif": 1
+  },
+  {
+   "id": "apa-24c7c0f8dfca",
+   "installation": "IRSN-PERSEE Bat 461",
+   "nom": "A06 Bat 461 p17",
+   "sara_id": 273,
+   "actif": 1
+  },
+  {
+   "id": "apa-794e7e254eae",
+   "installation": "IRSN-PERSEE Bat 461",
+   "nom": "A06 Bat 461 p18",
+   "sara_id": 274,
+   "actif": 1
+  },
+  {
+   "id": "apa-35544ce8a64d",
+   "installation": "IRSN-PERSEE Bat 461",
+   "nom": "A04 Bat 461 p20",
+   "sara_id": 275,
+   "actif": 1
+  },
+  {
+   "id": "apa-d1266f443132",
+   "installation": "I16 Bt 152-SIMOPRO Lot 15",
+   "nom": "A1 Bat 152 Sas p. 02",
+   "sara_id": 278,
+   "actif": 1
+  },
+  {
+   "id": "apa-8f6f538b6b05",
+   "installation": "I16 Bt 152-SIMOPRO Lot 15",
+   "nom": "A2 Bat 152 p. 03 poste 125I",
+   "sara_id": 279,
+   "actif": 1
+  },
+  {
+   "id": "apa-8c84b210aebe",
+   "installation": "I209 Bt 144 Lot 26",
+   "nom": "A1 Bat 144 p. 133",
+   "sara_id": 280,
+   "actif": 1
+  },
+  {
+   "id": "apa-974ec7796550",
+   "installation": "I209 Bt 144 Lot 26",
+   "nom": "A2 Bat 144 p. 142",
+   "sara_id": 281,
+   "actif": 1
+  },
+  {
+   "id": "apa-84c7df40673c",
+   "installation": "INB 18 ULYSSE",
+   "nom": "A1 Ulysse Hall",
+   "sara_id": 282,
+   "actif": 1
+  },
+  {
+   "id": "apa-56ecac2e6131",
+   "installation": "I141_142 INSTN Lots 38-39",
+   "nom": "A1 Bat 395 p. 12",
+   "sara_id": 283,
+   "actif": 1
+  },
+  {
+   "id": "apa-a72895946bc4",
+   "installation": "I141_142 INSTN Lots 38-39",
+   "nom": "A2 Bat 395 p. 13A",
+   "sara_id": 284,
+   "actif": 1
+  },
+  {
+   "id": "apa-1f37727e12ca",
+   "installation": "I141_142 INSTN Lots 38-39",
+   "nom": "A3 Bat 395 p. 13B",
+   "sara_id": 285,
+   "actif": 1
+  },
+  {
+   "id": "apa-b68b9dce709a",
+   "installation": "INB 72",
+   "nom": "A01 Bat 108 p2 Sas réception",
+   "sara_id": 320,
+   "actif": 1
+  },
+  {
+   "id": "apa-cd80836ae2ae",
+   "installation": "INB 72",
+   "nom": "A23 Bat116 5F SAS matériel",
+   "sara_id": 323,
+   "actif": 1
+  },
+  {
+   "id": "apa-855b25ccb09f",
+   "installation": "INB 72",
+   "nom": "A24 Bat116 5F SAS personnel",
+   "sara_id": 324,
+   "actif": 1
+  },
+  {
+   "id": "apa-06e37bdce564",
+   "installation": "INB 50 LECI",
+   "nom": "11 / MS:A7-6 / ZAV",
+   "sara_id": 326,
+   "actif": 1
+  },
+  {
+   "id": "apa-c17474dac560",
+   "installation": "INB 50 LECI",
+   "nom": "27 / ZarM3:A7-2 / ZAR TC E",
+   "sara_id": 327,
+   "actif": 1
+  },
+  {
+   "id": "apa-dac4749e69cf",
+   "installation": "INB 50 LECI",
+   "nom": "28 / ZarM4:A7-3 / ZAR RDC S",
+   "sara_id": 328,
+   "actif": 1
+  },
+  {
+   "id": "apa-f556d06ed15e",
+   "installation": "INB 50 LECI",
+   "nom": "26 / ZarM2:A7-1 / ZAR TC O",
+   "sara_id": 329,
+   "actif": 1
+  },
+  {
+   "id": "apa-0fd5413216d5",
+   "installation": "INB 50 LECI",
+   "nom": "25 / ZarM1:A7-4 / ZAR RDC N",
+   "sara_id": 330,
+   "actif": 1
+  },
+  {
+   "id": "apa-e699c0d18e23",
+   "installation": "INB 50 LECI",
+   "nom": "12 / LMI:A8-1 / ZAV",
+   "sara_id": 331,
+   "actif": 1
+  },
+  {
+   "id": "apa-2b8e142d4d8e",
+   "installation": "INB 50 LECI",
+   "nom": "13 / ZavM2:A7-7 / ZAV Est",
+   "sara_id": 332,
+   "actif": 1
+  },
+  {
+   "id": "apa-41179e22c23f",
+   "installation": "INB 50 LECI",
+   "nom": "10 / ZavM1:A7-5 / ZAV Ouest",
+   "sara_id": 333,
+   "actif": 1
+  },
+  {
+   "id": "apa-b1287ddd4c37",
+   "installation": "INB 50 LECI",
+   "nom": "23 / TC:A9-3 / ZAR TCel",
+   "sara_id": 334,
+   "actif": 1
+  },
+  {
+   "id": "apa-7ed59222327b",
+   "installation": "INB 50 LECI",
+   "nom": "24 / ZC:A9-2 / ZAR RDC",
+   "sara_id": 335,
+   "actif": 1
+  },
+  {
+   "id": "apa-e0d02b2cca00",
+   "installation": "INB 50 LECI",
+   "nom": "22 / CTC:A9-1 / ZAV",
+   "sara_id": 336,
+   "actif": 1
+  },
+  {
+   "id": "apa-9d2536b40949",
+   "installation": "INB 50 LECI",
+   "nom": "21 / Z8:A2-8 / ZAR TC K7",
+   "sara_id": 337,
+   "actif": 1
+  },
+  {
+   "id": "apa-fe9b63663544",
+   "installation": "INB 50 LECI",
+   "nom": "20 / Z7:A2-7 / ZAR TC K3",
+   "sara_id": 338,
+   "actif": 1
+  },
+  {
+   "id": "apa-e73e133750e8",
+   "installation": "INB 50 LECI",
+   "nom": "19 / Z6:A2-5 / ZAR RDC I5",
+   "sara_id": 339,
+   "actif": 1
+  },
+  {
+   "id": "apa-3b52a8ec0722",
+   "installation": "INB 50 LECI",
+   "nom": "18 / Z5:A2-2 / ZAR RDC I1-I2",
+   "sara_id": 340,
+   "actif": 1
+  },
+  {
+   "id": "apa-692860eff0f2",
+   "installation": "INB 50 LECI",
+   "nom": "17 / Z4:A2-4 / ZAR RDC K10",
+   "sara_id": 341,
+   "actif": 1
+  },
+  {
+   "id": "apa-c7b922985d1f",
+   "installation": "INB 50 LECI",
+   "nom": "16 / Z3:A2-3 / ZAR RDC K14",
+   "sara_id": 342,
+   "actif": 1
+  },
+  {
+   "id": "apa-62d951ec4359",
+   "installation": "INB 50 LECI",
+   "nom": "15 / Z2:A2-6 / ZAR RDC K2",
+   "sara_id": 343,
+   "actif": 1
+  },
+  {
+   "id": "apa-d3b97290ed89",
+   "installation": "INB 50 LECI",
+   "nom": "14 / Z1:A2-1 / ZAR Entrée",
+   "sara_id": 344,
+   "actif": 1
+  },
+  {
+   "id": "apa-d1c2a8b27133",
+   "installation": "INB 50 LECI",
+   "nom": "04 / I2:A3-6 / 605 ZAV I2-I3",
+   "sara_id": 345,
+   "actif": 1
+  },
+  {
+   "id": "apa-61a491321797",
+   "installation": "INB 50 LECI",
+   "nom": "03 / I1:A3-5 / ZAV I5-I6",
+   "sara_id": 346,
+   "actif": 1
+  },
+  {
+   "id": "apa-9515c15e30b5",
+   "installation": "INB 50 LECI",
+   "nom": "02 / ANSS:A4-2 / AnVentil -1",
+   "sara_id": 347,
+   "actif": 1
+  },
+  {
+   "id": "apa-4e5ecf68554a",
+   "installation": "INB 50 LECI",
+   "nom": "01 / ANRC:A4-1 / AnVentil RDC",
+   "sara_id": 348,
+   "actif": 1
+  },
+  {
+   "id": "apa-d5cb99c5a2ed",
+   "installation": "INB 50 LECI",
+   "nom": "09 / LAM:A2-9 / ZAR MEB-FIB",
+   "sara_id": 349,
+   "actif": 1
+  },
+  {
+   "id": "apa-2cbf2c48f5b0",
+   "installation": "INB 50 LECI",
+   "nom": "08 / T4:A3-4 / ZAV K10",
+   "sara_id": 351,
+   "actif": 1
+  },
+  {
+   "id": "apa-cb328dc610ca",
+   "installation": "INB 50 LECI",
+   "nom": "07 / T3:A3-3 / ZAV K5-K6",
+   "sara_id": 352,
+   "actif": 1
+  },
+  {
+   "id": "apa-e4ab9bb8ebb2",
+   "installation": "INB 50 LECI",
+   "nom": "06 / T2:A3-2 / ZAV K4-K5",
+   "sara_id": 353,
+   "actif": 1
+  },
+  {
+   "id": "apa-fd62848987fa",
+   "installation": "INB 50 LECI",
+   "nom": "05 / T1:A3-1 / ZAV K1-K2",
+   "sara_id": 354,
+   "actif": 1
+  },
+  {
+   "id": "apa-7d5cdb828693",
+   "installation": "I68 SHFJ",
+   "nom": "A02 Bat 830 Labo 18",
+   "sara_id": 355,
+   "actif": 1
+  },
+  {
+   "id": "apa-759e4c13e490",
+   "installation": "I68 SHFJ",
+   "nom": "A01 Bat830 Pièce 025",
+   "sara_id": 356,
+   "actif": 1
+  },
+  {
+   "id": "apa-e1ddd88edd02",
+   "installation": "I68 SHFJ",
+   "nom": "A04 Bat 830 Labo 42",
+   "sara_id": 358,
+   "actif": 1
+  },
+  {
+   "id": "apa-25afc61b8e60",
+   "installation": "I68 SHFJ",
+   "nom": "A05 Bat 830 Pièce 41",
+   "sara_id": 359,
+   "actif": 1
+  },
+  {
+   "id": "apa-cef38b03b0cd",
+   "installation": "I68 SHFJ",
+   "nom": "A06 bat 830 Labo 05",
+   "sara_id": 360,
+   "actif": 1
+  },
+  {
+   "id": "apa-a52ee064aaf3",
+   "installation": "I68 SHFJ",
+   "nom": "A07 Bat 832 Labo 14",
+   "sara_id": 361,
+   "actif": 1
+  },
+  {
+   "id": "apa-f5942e3ace43",
+   "installation": "I68 SHFJ",
+   "nom": "A08 Bat 829 Local 04E TFA",
+   "sara_id": 362,
+   "actif": 1
+  },
+  {
+   "id": "apa-33d9e42c70fb",
+   "installation": "I110_I112 Bt 522 - 131",
+   "nom": "A17 Bat 464 Pièce 47",
+   "sara_id": 374,
+   "actif": 1
+  },
+  {
+   "id": "apa-4935bec86d40",
+   "installation": "I145 Bat 450S",
+   "nom": "A06 Bat 450S Pièce 36",
+   "sara_id": 376,
+   "actif": 1
+  },
+  {
+   "id": "apa-cbbef864f896",
+   "installation": "FAR BAT 39 SPRE",
+   "nom": "A392_010c_ Sallecmptage_390301",
+   "sara_id": 475,
+   "actif": 1
+  },
+  {
+   "id": "apa-0d77d3a6b548",
+   "installation": "FAR BAT 39 SPRE",
+   "nom": "A391_102_Labo SPRE_390201",
+   "sara_id": 476,
+   "actif": 1
+  },
+  {
+   "id": "apa-111a4a1aee04",
+   "installation": "INB 40 OSIRIS",
+   "nom": "A4-1 - Traitement déchets -11m",
+   "sara_id": 488,
+   "actif": 1
+  },
+  {
+   "id": "apa-11bd07ffb234",
+   "installation": "INB 40 OSIRIS",
+   "nom": "A11-1 - Zone arrière cellules",
+   "sara_id": 489,
+   "actif": 1
+  },
+  {
+   "id": "apa-a56648c2ef69",
+   "installation": "INB 40 OSIRIS",
+   "nom": "A11-2 - Zone avant cellules",
+   "sara_id": 490,
+   "actif": 1
+  },
+  {
+   "id": "apa-dab04430adca",
+   "installation": "I75 Bt 547-SCBM Lot 23",
+   "nom": "A12 Bat 547 Labo 20 P2",
+   "sara_id": 491,
+   "actif": 1
+  },
+  {
+   "id": "apa-ec1faa790c40",
+   "installation": "I68 SHFJ",
+   "nom": "A09 Bat 830 Labo 7",
+   "sara_id": 492,
+   "actif": 1
+  },
+  {
+   "id": "apa-97085b0544b9",
+   "installation": "INB 166",
+   "nom": "A914_H008_Travee A_910203",
+   "sara_id": 494,
+   "actif": 1
+  },
+  {
+   "id": "apa-2c84d19bcfcf",
+   "installation": "I128 Bat 450 - DPC Lot 20",
+   "nom": "A16 Bat 450 Pièce 81",
+   "sara_id": 496,
+   "actif": 1
+  },
+  {
+   "id": "apa-bda70bdd3c18",
+   "installation": "INB 72",
+   "nom": "Suivi chantier 1",
+   "sara_id": 497,
+   "actif": 1
+  },
+  {
+   "id": "apa-5ed0f52c4322",
+   "installation": "INB 72",
+   "nom": "Suivi chantier 2",
+   "sara_id": 498,
+   "actif": 1
+  },
+  {
+   "id": "apa-a36be9304a34",
+   "installation": "INB 72",
+   "nom": "Suivi chantier 3",
+   "sara_id": 499,
+   "actif": 1
+  },
+  {
+   "id": "apa-0d27d248c971",
+   "installation": "INB 72",
+   "nom": "Suivi chantier 4",
+   "sara_id": 500,
+   "actif": 1
+  },
+  {
+   "id": "apa-265991d17887",
+   "installation": "INB 72",
+   "nom": "Suivi chantier 5",
+   "sara_id": 501,
+   "actif": 1
+  },
+  {
+   "id": "apa-76d100c0051d",
+   "installation": "INB 72",
+   "nom": "Suivi chantier 6",
+   "sara_id": 502,
+   "actif": 1
+  },
+  {
+   "id": "apa-27464c79fc5e",
+   "installation": "INB 72",
+   "nom": "Suivi chantier 7",
+   "sara_id": 503,
+   "actif": 1
+  },
+  {
+   "id": "apa-5990939feb42",
+   "installation": "INB 72",
+   "nom": "Suivi chantier 8",
+   "sara_id": 504,
+   "actif": 1
+  }
+ ],
+ "etalonnage": {
+  "LB5500-1": {
+   "definitif": {
+    "tps": 600,
+    "rdtA": 0.3807,
+    "tpsBdf": 60,
+    "bdfA": 0.3,
+    "rdtB": 0.5504,
+    "bdfB": 3.16
+   },
+   "depistage": {
+    "tps": 60,
+    "rdtA": 0.3807,
+    "tpsBdf": 60,
+    "bdfA": 0.3,
+    "rdtB": 0.5504,
+    "bdfB": 3.16
+   }
+  },
+  "LB5500-2": {
+   "definitif": {
+    "tps": 600,
+    "rdtA": 0.3956,
+    "tpsBdf": 60,
+    "bdfA": 0.41,
+    "rdtB": 0.5524,
+    "bdfB": 3.5
+   },
+   "depistage": {
+    "tps": 60,
+    "rdtA": 0.3956,
+    "tpsBdf": 60,
+    "bdfA": 0.41,
+    "rdtB": 0.5524,
+    "bdfB": 3.5
+   }
+  }
+ },
+ "sd": {
+  "definitif": {
+   "a": 0.02,
+   "b": 0.035
+  },
+  "depistage": {
+   "a": 0.1,
+   "b": 0.135
+  }
+ },
+ "chemins": {
+  "resultats": "\\\\alba\\spr\\PARTAGES\\R1 - Radioprotection des installations\\SARA\\APA\\Export\\",
+  "depistage": "\\\\alba\\spr\\PARTAGES\\R1 - Radioprotection des installations\\SARA\\APA\\Export\\Depistage\\",
+  "definitif": "\\\\alba\\spr\\PARTAGES\\R1 - Radioprotection des installations\\SARA\\APA\\Export\\Definitif\\",
+  "erreur": "\\\\alba\\spr\\PARTAGES\\R1 - Radioprotection des installations\\SARA\\APA\\Export\\Erreur\\",
+  "xml": "\\\\alba\\PARTAGE_APPLIS\\SARA\\",
+  "rapports": "\\\\alba\\spr\\PARTAGES\\R1 - Radioprotection des installations\\SARA\\APA\\Export\\Rapport\\",
+  "autre": "\\\\alba\\spr\\PARTAGES\\R1 - Radioprotection des installations\\SARA\\APA\\Export\\Autre\\"
+ }
+}

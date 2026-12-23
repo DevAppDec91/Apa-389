@@ -1,0 +1,503 @@
+'use strict';
+/* APA Comptage : traitement des comptages des aérosols prélevés sur filtre (APA) mesurés sur les LB5500,
+   remplaçant du classeur APA-V3.xlsm. Même architecture que SPRE Terrain : application portable, données à côté
+   du programme, base SQLite locale synchronisée avec une base réseau, mise à jour signée par app.asar. */
+const { app, BrowserWindow, ipcMain, protocol, net, dialog, shell, Menu, screen, utilityProcess } = require('electron');
+if (!app.requestSingleInstanceLock()) { app.exit(0); process.exit(0); }
+const path = require('path');
+const fs = require('fs');
+const fsp = fs.promises;
+const os = require('os');
+const crypto = require('crypto');
+const { pathToFileURL } = require('url');
+const { Store, uuid } = require('./db');
+const seed = require('./seed');
+const maj = require('./updater');
+const Trt = require('./traitement');
+const Mail = require('./mail');
+const Calc = require('../shared/calc');
+const Rapport = require('../shared/rapport');
+
+const ROOT = path.join(__dirname, '..');           // src/
+const UI = path.join(ROOT, 'renderer');
+const SHARED = path.join(ROOT, 'shared');
+
+/* ---------- Dossier de données : à côté du programme s'il est modifiable, sinon profil utilisateur ---------- */
+function pickDataDir() {
+  if (process.env.APA_DATA_DIR) return process.env.APA_DATA_DIR;
+  if (app.isPackaged) {
+    const d = path.join(path.dirname(process.execPath), 'APA_Comptage_donnees');
+    try { fs.mkdirSync(d, { recursive: true }); const t = path.join(d, '.ecriture'); fs.writeFileSync(t, 'ok'); fs.unlinkSync(t); return d; } catch (e) { /* dossier protégé */ }
+  }
+  return path.join(app.getPath('userData'), 'donnees');
+}
+const DATA_DIR = pickDataDir();
+fs.mkdirSync(DATA_DIR, { recursive: true });
+const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
+const LOG_FILE = path.join(DATA_DIR, 'journal.log');
+
+const DEFAULT_CONFIG = {
+  deviceName: os.hostname(), deviceId: null,
+  netDbPath: '',                 // ex. \\alba\spr\PARTAGES\...\APA\apa_comptage.sqlite
+  syncIntervalSec: 60,
+  fullscreen: false, zoom: 'auto',
+  majSource: 'github', majDossier: '', majAuto: true
+};
+let CONFIG = Object.assign({}, DEFAULT_CONFIG);
+try { Object.assign(CONFIG, JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'))); } catch (e) { /* première ouverture */ }
+if (!CONFIG.deviceId) CONFIG.deviceId = 'P-' + uuid().slice(0, 8);
+function saveConfig() { fs.writeFileSync(CONFIG_FILE, JSON.stringify(CONFIG, null, 2)); }
+saveConfig();
+
+/* ---------- Journal ---------- */
+const LOG = [];
+function log(msg) {
+  const line = new Date().toLocaleString('fr-FR') + ' · ' + msg;
+  LOG.push(line); if (LOG.length > 300) LOG.shift();
+  try {
+    if (fs.existsSync(LOG_FILE) && fs.statSync(LOG_FILE).size > 2 * 1048576) fs.renameSync(LOG_FILE, LOG_FILE + '.1');
+    fs.appendFileSync(LOG_FILE, line + os.EOL);
+  } catch (e) {}
+  send('log', line);
+}
+
+/* ---------- Protocole app:// ---------- */
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
+function inside(base, p) { const r = path.relative(base, p); return r && !r.startsWith('..') && !path.isAbsolute(r); }
+function registerProtocol() {
+  protocol.handle('app', async (req) => {
+    const u = new URL(req.url);
+    const rel = decodeURIComponent(u.pathname).replace(/^\/+/, '');
+    const base = u.host === 'ui' ? UI : u.host === 'shared' ? SHARED : null;
+    if (!base) return new Response('', { status: 404 });
+    const f = path.join(base, rel || 'index.html');
+    if (!inside(base, f) || !fs.existsSync(f)) return new Response('Introuvable', { status: 404 });
+    return net.fetch(pathToFileURL(f).toString());
+  });
+}
+
+/* ---------- Base de données ---------- */
+let win = null;
+function send(ch, payload) { if (win && !win.isDestroyed()) win.webContents.send(ch, payload); }
+let lastDb = null;
+const COMPTE = String(process.env.APA_UTILISATEUR || (() => { try { return os.userInfo().username; } catch (e) { return process.env.USERNAME || ''; } })()).trim();
+let adminJusqua = 0, adminEchecs = 0, adminBloqueJusqua = 0;
+const ADMIN_DUREE = 30 * 60 * 1000;
+const adminActif = () => Date.now() < adminJusqua;
+const auteur = () => (COMPTE || '?') + (adminActif() ? ' (administrateur)' : '');
+const store = new Store({
+  localPath: path.join(DATA_DIR, 'apa_comptage_local.sqlite'),
+  deviceId: CONFIG.deviceId, netPath: CONFIG.netDbPath,
+  onStatus: s => { lastDb = s; send('status', { db: s }); },
+  onData: () => send('data-changed', {}),
+  log, auteur
+});
+let checkTimer = null, syncTimer = null;
+function startLoops() {
+  clearInterval(checkTimer); clearInterval(syncTimer);
+  checkTimer = setInterval(() => store.check(), 10000);
+  syncTimer = setInterval(() => { if (store.status.reachable) store.sync('périodique'); }, Math.max(15, +CONFIG.syncIntervalSec || 60) * 1000);
+}
+
+/* ---------- Fenêtre (taille d'affichage automatique, comme SPRE Terrain) ---------- */
+function facteurZoom() {
+  const z = CONFIG.zoom;
+  if (z !== 'auto' && z !== undefined && z !== null && +z > 0) return +z;
+  if (!win || win.isDestroyed()) return 1;
+  const [w, h] = win.getContentSize();
+  return Math.round(Math.max(0.75, Math.min(1.6, Math.min(w / 1280, h / 800))) * 100) / 100;
+}
+function appliquerZoom() { if (win && !win.isDestroyed()) win.webContents.setZoomFactor(facteurZoom()); }
+function createWindow() {
+  const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+  win = new BrowserWindow({
+    width: Math.min(1400, width), height: Math.min(900, height), minWidth: 900, minHeight: 600,
+    title: 'APA Comptage', backgroundColor: '#eef0f3', show: false, autoHideMenuBar: true, fullscreen: !!CONFIG.fullscreen,
+    icon: path.join(UI, 'img', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false }
+  });
+  Menu.setApplicationMenu(null);
+  win.once('ready-to-show', () => { win.show(); if (!CONFIG.fullscreen) win.maximize(); });
+  win.webContents.on('did-finish-load', appliquerZoom);
+  let tz = null; win.on('resize', () => { clearTimeout(tz); tz = setTimeout(appliquerZoom, 150); });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) e.preventDefault(); });
+  win.loadURL('app://ui/index.html');
+}
+
+/* ---------- IPC ---------- */
+function h(ch, fn) { ipcMain.handle(ch, async (e, ...a) => { try { return await fn(...a); } catch (err) { log('Erreur ' + ch + ' : ' + err.message); throw err; } }); }
+
+/* ---------- Mode administrateur (mot de passe partagé par la base, haché) ----------
+   Le classeur APA-V3 contenait le mot de passe en clair dans la macro. Ici il est dérivé (PBKDF2, sel aléatoire). */
+const mdpHash = (mdp, sel) => crypto.pbkdf2Sync(String(mdp), 'apa-admin:' + sel, 200000, 32, 'sha256').toString('hex');
+function identite() { return { compte: COMPTE, admin: adminActif(), adminJusqua, adminDefini: !!store.getParam('admin_mdp', null), poste: CONFIG.deviceName }; }
+function exigerAdmin(quoi) {
+  if (adminActif()) { adminJusqua = Date.now() + ADMIN_DUREE; return; }
+  log(`Action refusée (${quoi}) : mode administrateur requis — compte ${COMPTE}.`);
+  throw new Error(`Mode administrateur requis pour ${quoi} (bouton 🔑 en haut à droite).`);
+}
+let notifDroits = '';
+function envoyerDroits() { const d = identite(); const k = JSON.stringify(d); if (k !== notifDroits) { notifDroits = k; send('droits', d); } }
+setInterval(() => { if (adminJusqua && !adminActif()) { adminJusqua = 0; log('Mode administrateur terminé (inactivité).'); } envoyerDroits(); }, 15000);
+h('droits:get', () => identite());
+h('admin:connexion', (mdp) => {
+  if (Date.now() < adminBloqueJusqua) throw new Error('Trop d\'essais : réessayez dans quelques secondes.');
+  const enr = store.getParam('admin_mdp', null);
+  if (!enr) throw new Error('Aucun mot de passe administrateur n\'est encore défini.');
+  const ok = crypto.timingSafeEqual(Buffer.from(enr.hash, 'hex'), Buffer.from(mdpHash(mdp || '', enr.sel), 'hex'));
+  if (!ok) { if (++adminEchecs >= 5) { adminBloqueJusqua = Date.now() + 30000; adminEchecs = 0; } log(`Mot de passe administrateur erroné (compte ${COMPTE}).`); return false; }
+  adminEchecs = 0; adminJusqua = Date.now() + ADMIN_DUREE; log(`Mode administrateur ouvert (compte ${COMPTE}).`); envoyerDroits(); return true;
+});
+h('admin:deconnexion', () => { adminJusqua = 0; log('Mode administrateur fermé.'); envoyerDroits(); return true; });
+h('admin:definir', (mdp) => {
+  if (store.getParam('admin_mdp', null)) exigerAdmin('changer le mot de passe administrateur');
+  if (String(mdp || '').length < 8) throw new Error('le mot de passe doit comporter au moins 8 caractères');
+  const sel = crypto.randomBytes(16).toString('hex');
+  store.save('params', { id: 'admin_mdp', valeur: { sel, hash: mdpHash(mdp, sel) } }, { motif: 'mot de passe administrateur défini' });
+  adminJusqua = Date.now() + ADMIN_DUREE; log(`Mot de passe administrateur défini (compte ${COMPTE}).`); envoyerDroits(); return true;
+});
+
+/* ---------- Données ---------- */
+const MODIFIABLES = new Set(['apa', 'destinataires']);                   // lots et mesures : écrits uniquement par le traitement
+const LISIBLES = new Set(['apa', 'destinataires', 'lots', 'mesures']);
+const PARAMS = ['etalonnage', 'sd', 'chemins', 'csv', 'traitement', 'rapport'];
+function lisible(t) { if (!LISIBLES.has(t)) throw new Error('table non accessible : ' + t); }
+h('db:list', (t, o) => { lisible(t); return store.list(t, o); });
+h('db:get', (t, id) => { lisible(t); return store.get(t, id); });
+h('db:save', (t, o, ctx) => { if (!MODIFIABLES.has(t)) throw new Error('table non modifiable : ' + t); exigerAdmin('modifier le référentiel'); return store.save(t, o, ctx); });
+h('db:saveMany', (t, l, ctx) => { if (!MODIFIABLES.has(t)) throw new Error('table non modifiable : ' + t); exigerAdmin('modifier le référentiel'); return store.saveMany(t, l || [], ctx); });
+h('db:remove', (t, id, ctx) => { if (!MODIFIABLES.has(t)) throw new Error('table non modifiable : ' + t); exigerAdmin('modifier le référentiel'); return store.remove(t, id, ctx); });
+h('db:historique', (o) => store.historique(o).filter(x => !(x.table_nom === 'params' && x.ligne_id === 'admin_mdp')));   // jamais le hachage du mot de passe
+function params() {
+  const D = Calc.DEFAUTS, P = {};
+  for (const k of PARAMS) { const v = store.getParam(k, null); P[k] = v && typeof v === 'object' && !Array.isArray(v) ? Object.assign({}, D[k], v) : (v ?? D[k]); }
+  return P;
+}
+h('param:all', () => params());
+h('param:set', (k, v, motif) => {
+  if (!PARAMS.includes(k)) throw new Error('paramètre inconnu : ' + k);
+  exigerAdmin('modifier les réglages');
+  return store.save('params', { id: k, valeur: v }, { motif: motif || null });
+});
+h('sync:now', () => store.status.reachable || CONFIG.netDbPath ? store.sync('manuelle') : { ok: false, msg: 'Aucun emplacement réseau configuré.' });
+h('status:get', () => ({ db: lastDb || store.status, config: CONFIG, dataDir: DATA_DIR, version: app.getVersion(), log: LOG.slice(-150) }));
+const CONFIG_MODIFIABLE = ['deviceName', 'netDbPath', 'syncIntervalSec', 'fullscreen', 'zoom', 'majSource', 'majDossier', 'majAuto'];
+h('config:set', async (patch) => {
+  exigerAdmin('modifier la configuration du poste');
+  const before = Object.assign({}, CONFIG);
+  patch = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => CONFIG_MODIFIABLE.includes(k)));
+  Object.assign(CONFIG, patch); saveConfig();
+  if (patch.netDbPath !== undefined && patch.netDbPath !== before.netDbPath) { log('Emplacement de la base réseau : ' + (CONFIG.netDbPath || '(aucun)')); await store.setNetPath(CONFIG.netDbPath); }
+  if (patch.syncIntervalSec !== undefined) startLoops();
+  if (patch.fullscreen !== undefined && win) win.setFullScreen(!!CONFIG.fullscreen);
+  if (patch.zoom !== undefined) appliquerZoom();
+  return CONFIG;
+});
+h('net:test', async (p) => {
+  const dir = path.dirname(p || '');
+  const ok = await Trt.dossierOk(dir);
+  let writable = false, exists = false;
+  if (ok) {
+    exists = fs.existsSync(p);
+    const probe = path.join(dir, '.apa_test_' + CONFIG.deviceId);
+    writable = await fsp.writeFile(probe, 'ok').then(() => fsp.unlink(probe)).then(() => true).catch(() => false);
+  }
+  return { ok, writable, exists };
+});
+h('dossiers:tester', (C) => Trt.testerDossiers(C || params().chemins));
+h('dialog:openDir', async (opts = {}) => {
+  const r = await dialog.showOpenDialog(win, { title: opts.title || 'Choisir un dossier', defaultPath: opts.defaultPath, properties: ['openDirectory', 'createDirectory'] });
+  return r.canceled ? null : r.filePaths[0];
+});
+
+/* fichiers ouvrables depuis l'application : dossiers configurés, dossier des données, fichiers produits ; jamais un programme */
+const PRODUITS = new Set();
+const EXECUTABLES = /\.(exe|com|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|hta|cpl|lnk|url|jar|reg|pif|appref-ms)$/i;
+h('shell:open', (p) => {
+  const f = path.resolve(String(p || ''));
+  const bases = Object.values(params().chemins || {}).filter(Boolean).map(d => path.resolve(d)).concat([path.resolve(DATA_DIR)]);
+  const ok = PRODUITS.has(f) || bases.some(b => b === f || inside(b, f));
+  if (!ok) throw new Error('ouverture non autorisée : ' + f);
+  if (EXECUTABLES.test(f)) throw new Error('ouverture des programmes et scripts refusée : ' + path.basename(f));
+  return shell.openPath(f);
+});
+
+/* ---------- Excel (processus isolé, comme SPRE Terrain) ---------- */
+function excelIsole(msg, delai = 60000) {
+  return new Promise((resolve, reject) => {
+    const child = utilityProcess.fork(path.join(__dirname, 'excel_worker.js'), [], { serviceName: 'APA Comptage - Excel' });
+    const t = setTimeout(() => { child.kill(); reject(new Error('traitement du fichier Excel trop long (arrêté après ' + delai / 1000 + ' s)')); }, delai);
+    child.once('message', m => { clearTimeout(t); child.kill(); m.ok ? resolve(m.data) : reject(new Error(m.error)); });
+    child.once('exit', code => { clearTimeout(t); reject(new Error('le traitement du fichier Excel s\'est arrêté (code ' + code + ')')); });
+    child.postMessage(msg);
+  });
+}
+h('excel:read', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Classeur APA (feuille Config)', properties: ['openFile'], filters: [{ name: 'Excel', extensions: ['xlsm', 'xlsx', 'xls'] }] });
+  if (r.canceled) return null;
+  return excelIsole({ op: 'read', file: r.filePaths[0] });
+});
+h('excel:write', async (defaultName, sheets) => {
+  const r = await dialog.showSaveDialog(win, { title: 'Exporter en Excel', defaultPath: path.join(app.getPath('documents'), path.basename(String(defaultName))), filters: [{ name: 'Excel', extensions: ['xlsx'] }] });
+  if (r.canceled) return null;
+  await excelIsole({ op: 'write', file: r.filePath, sheets });
+  PRODUITS.add(path.resolve(r.filePath)); log('Export Excel : ' + r.filePath); shell.openPath(r.filePath);
+  return r.filePath;
+});
+
+/* ---------- Rapport PDF : page HTML autonome imprimée dans une fenêtre cachée (scripts désactivés) ---------- */
+function logoDataUrl() { const f = path.join(DATA_DIR, 'logo.png'); try { return 'data:image/png;base64,' + fs.readFileSync(f).toString('base64'); } catch (e) { return ''; } }
+async function pdfDeHtml(html, file) {
+  const w = new BrowserWindow({ show: false, width: 900, height: 1270, webPreferences: { javascript: false, sandbox: true, contextIsolation: true } });
+  w.webContents.on('will-navigate', e => e.preventDefault());
+  w.webContents.session.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (d, cb) => cb({ cancel: true }));   // rapport hors ligne
+  const tmp = path.join(app.getPath('temp'), `apa_rapport_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.html`);
+  try {
+    await fsp.writeFile(tmp, html, 'utf8');
+    await w.loadFile(tmp);
+    const buf = await w.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true });
+    await fsp.writeFile(file, buf, { flag: 'wx' });
+    PRODUITS.add(path.resolve(file));
+  } finally { w.destroy(); fsp.unlink(tmp).catch(() => {}); }
+}
+function rapportDe(P) {
+  const logo = logoDataUrl(), R = Object.assign({}, Calc.DEFAUTS.rapport, P.rapport || {});
+  const genere = { le: new Date().toLocaleString('fr-FR'), par: COMPTE, poste: CONFIG.deviceName, version: app.getVersion() };
+  return (lot, groupe) => Rapport.html({ lot, groupe, entete: R.entete, titre: R.titre, logo, genere });
+}
+
+/* ---------- Traitement des comptages ---------- */
+const LOTS = new Map();   // aperçu en cours : id -> lot analysé
+const publicLot = l => { const o = Object.assign({}, l); delete o.chemin; return o; };
+h('trt:analyser', async () => {
+  const P = params();
+  const deja = new Map(store.list('lots').filter(l => l.sha).map(l => [l.sha, l]));
+  const r = await Trt.analyserDossiers(P, store.list('apa'), deja);
+  LOTS.clear(); for (const l of r.lots) LOTS.set(l.id, l);
+  log(`Analyse : ${r.lots.length} fichier(s) trouvé(s).`);
+  return { lots: r.lots.map(publicLot), dossiers: r.dossiers, params: P };
+});
+h('trt:dates', (id, d) => {
+  const l = LOTS.get(id); if (!l) throw new Error('lot inconnu : relancer l\'analyse');
+  if (d.recalculer) Object.assign(l, Calc.datesLot(l.date_comptage, { semaine: d.semaine_mode || params().traitement.semaine, dureePose: d.dureePose }));
+  else Calc.appliquerDates(l, d);
+  l.dates_modifiees = !d.recalculer;
+  l.alertes = l.alertes.filter(a => !/^Déjà présent/.test(a));
+  Trt.verifierSorties(l, params());
+  return publicLot(l);
+});
+function destinatairesDe(installation) {
+  return store.list('destinataires').filter(d => Calc.norm(d.installation) === Calc.norm(installation) && d.actif !== 0 && d.actif !== false && Calc.emailValide(d.email)).map(d => d.email.trim());
+}
+async function envoyerMails(lot, sorties, T) {
+  const res = [];
+  for (const p of sorties.pdfs) {
+    const to = p.installation ? destinatairesDe(p.installation) : [];
+    if (!to.length) { res.push({ installation: p.installation, ok: false, msg: 'aucun destinataire' }); continue; }
+    const m = Mail.message({ destinataires: to, pdf: p.chemin, nomFichier: path.basename(p.chemin), signature: T.signature || COMPTE, joindre: !!T.joindrePdf });
+    const r = await Mail.envoyer(m, T.mail, app.getPath('temp'));
+    res.push({ installation: p.installation, to: m.to, ok: r.ok, msg: r.msg });
+    log(`Mail ${path.basename(p.chemin)} → ${m.to} : ${r.msg}`);
+  }
+  return res;
+}
+h('trt:valider', async (ids, opts = {}) => {
+  const P = params(), T = Object.assign({}, Calc.DEFAUTS.traitement, P.traitement);
+  if (!P.chemins.resultats) throw new Error('dossier des résultats non configuré');
+  const libere = await Trt.verrou(P.chemins.resultats, `${CONFIG.deviceName} (${COMPTE})`);
+  const resultats = [];
+  try {
+    const rapport = rapportDe(P);
+    for (const [i, id] of (ids || []).entries()) {
+      const lot = LOTS.get(id);
+      send('trt-progress', { i, n: ids.length, fichier: lot ? lot.fichier : id });
+      if (!lot) { resultats.push({ id, ok: false, msg: 'lot inconnu : relancer l\'analyse' }); continue; }
+      try {
+        const { sorties } = await Trt.valider(lot, { P, pdf: pdfDeHtml, rapport, log });
+        LOTS.delete(id);
+        // fichiers produits et fichier du compteur archivé : on enregistre tout de suite (avant les mails, qui peuvent être longs)
+        let rec = null;
+        try {
+          rec = store.save('lots', { fichier: lot.fichier, sha: lot.sha, lb: lot.lb, type: lot.type, date_comptage: lot.date_comptage, annee: lot.annee || null, semaine: lot.semaine || null,
+            date_pose: lot.date_pose || null, date_retrait: lot.date_retrait || null, installations: lot.groupes.map(g => g.installation).filter(Boolean),
+            nb_lignes: lot.lignes.length, nb_erreurs: lot.lignes.filter(l => !l.transmise).length, sorties, etalonnage: lot.type === 'autre' ? null : { e: lot.etalonnage, sd: lot.sd },
+            operateur: COMPTE, poste: CONFIG.deviceName, alertes: lot.alertes.concat(lot.dates_modifiees ? ['Dates modifiées à la main avant validation.'] : []) },
+            { motif: `traitement de ${lot.fichier}` });
+          if (lot.lignes.length && lot.type !== 'autre') store.saveMany('mesures', lot.lignes.map(l => ({ lot_id: rec.id, type: lot.type, annee: lot.annee, semaine: lot.semaine, date_pose: lot.date_pose, date_retrait: lot.date_retrait,
+            installation: l.installation, apa_id: l.apa_id, nom: l.nom, sara_id: l.sara_id, num: l.ligne, temps: lot.etalonnage.tps, coups_a: l.coups_a, coups_b: l.coups_b,
+            brut_a: l.brut_a, brut_b: l.brut_b, act_a: l.act_a, act_b: l.act_b, sd_a: lot.sd.a, sd_b: lot.sd.b, correspondance: l.correspondance ? 1 : 0 })));
+        } catch (e) {
+          log(`ATTENTION : ${lot.fichier} traité (fichiers produits, archivé) mais non enregistré dans l'historique : ${e.message}`);
+          sorties.historique = 'non enregistré : ' + e.message;
+        }
+        if (opts.mail !== false && lot.type !== 'autre' && T.mail !== 'aucun') {
+          sorties.mails = await envoyerMails(lot, sorties, T);
+          if (rec) try { store.save('lots', { id: rec.id, sorties }, { motif: 'envoi des rapports' }); } catch (e) { log('Résultat des envois non enregistré : ' + e.message); }
+        }
+        log(`Traité : ${lot.fichier} (${lot.lb}, ${Calc.TYPES[lot.type]}${lot.annee ? `, ${lot.annee} S${lot.semaine}` : ''}) — ${sorties.pdfs.length} rapport(s), ${sorties.xmls.length} XML.`);
+        resultats.push({ id, ok: true, fichier: lot.fichier, type: lot.type, sorties, lot_id: rec && rec.id });
+      } catch (e) {
+        log(`Échec du traitement de ${lot.fichier} : ${e.message}`);
+        resultats.push({ id, ok: false, fichier: lot.fichier, msg: e.message });
+      }
+    }
+  } finally { await libere(); send('trt-progress', null); }
+  return resultats;
+});
+
+/* lot enregistré -> lot recalculé pour rééditer le rapport (valeurs stockées, pas de nouveau calcul) */
+function lotEnregistre(id) {
+  const r = store.get('lots', id); if (!r) throw new Error('lot introuvable');
+  const et = r.etalonnage || {};
+  const lot = Object.assign({}, r, { etalonnage: et.e || {}, sd: et.sd || { a: 0, b: 0 }, alertes: [], erreurs: [] });
+  lot.lignes = store.list('mesures', { where: { lot_id: id } }).sort((a, b) => a.num - b.num).map(m => ({
+    ligne: m.num, nom: m.nom, apa_id: m.apa_id, installation: m.installation, sara_id: m.sara_id, coups_a: m.coups_a, coups_b: m.coups_b, brut_a: m.brut_a, brut_b: m.brut_b,
+    act_a: m.act_a, act_b: m.act_b, inf_a: m.brut_a !== null && m.brut_a < m.sd_a, inf_b: m.brut_b !== null && m.brut_b < m.sd_b,
+    correspondance: !!m.correspondance, transmise: !!m.correspondance && m.act_a !== null && m.act_b !== null, problemes: [] }));
+  Calc.regrouper(lot);
+  return lot;
+}
+h('lots:rapport', async (id) => {
+  const lot = lotEnregistre(id), P = params();
+  const r = await dialog.showOpenDialog(win, { title: 'Dossier où enregistrer le(s) rapport(s) réédité(s)', defaultPath: app.getPath('documents'), properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled) return null;
+  const f = [], rapport = rapportDe(P);
+  for (const g of lot.groupes) { const file = Trt.nomLibre(r.filePaths[0], Calc.nomsSorties(lot, g.installation).pdf.replace(/\.pdf$/, '-reedition.pdf')); await pdfDeHtml(rapport(lot, g), file); f.push(file); }
+  log(`Rapport réédité : ${lot.fichier} → ${f.join(', ')}`);
+  if (f[0]) shell.openPath(f[0]);
+  return f;
+});
+h('lots:mail', async (id) => {
+  const r = store.get('lots', id); if (!r || !r.sorties) throw new Error('lot introuvable');
+  const T = Object.assign({}, Calc.DEFAUTS.traitement, params().traitement);
+  if (T.mail === 'aucun') throw new Error('envoi des mails désactivé (Configuration → Traitement)');
+  const manquants = r.sorties.pdfs.filter(p => !fs.existsSync(p.chemin));
+  if (manquants.length) throw new Error('rapport introuvable : ' + manquants.map(p => p.chemin).join(', '));
+  const mails = await envoyerMails(r, r.sorties, T);
+  store.save('lots', { id, sorties: Object.assign({}, r.sorties, { mails }) }, { motif: 'nouvel envoi des rapports' });
+  return mails;
+});
+
+/* ---------- Divers ---------- */
+h('db:exportCopy', async () => {
+  const r = await dialog.showSaveDialog(win, { title: 'Copie de la base locale', defaultPath: path.join(app.getPath('documents'), 'apa_comptage_' + new Date().toISOString().slice(0, 10) + '.sqlite'), filters: [{ name: 'SQLite', extensions: ['sqlite'] }] });
+  if (r.canceled) return null;
+  fs.writeFileSync(r.filePath, store.exportBuffer()); PRODUITS.add(path.resolve(r.filePath));
+  return r.filePath;
+});
+h('logo:set', async () => {
+  exigerAdmin('changer le logo');
+  const r = await dialog.showOpenDialog(win, { title: 'Logo des rapports (PNG)', properties: ['openFile'], filters: [{ name: 'Image PNG', extensions: ['png'] }] });
+  if (r.canceled) return null;
+  fs.copyFileSync(r.filePaths[0], path.join(DATA_DIR, 'logo.png'));
+  return true;
+});
+h('app:openDataDir', () => shell.openPath(DATA_DIR));
+h('app:quit', () => app.quit());
+const MARQUEUR = path.join(DATA_DIR, 'demarrage_ok.txt');
+h('app:pret', () => { try { fs.writeFileSync(MARQUEUR, app.getVersion() + ' ' + new Date().toISOString()); } catch (e) {} return true; });
+
+/* ---------- Mise à jour de l'application (même mécanisme que SPRE Terrain) ---------- */
+const MAJ_DIR = path.join(DATA_DIR, 'maj');
+const ELECTRON_V = process.versions.electron;
+let majPrete = null, majDispo = null;
+const majCache = {};
+function majInfoBase() {
+  const res = process.resourcesPath, bak = path.join(res, 'app.asar.bak');
+  let bakVersion = null;
+  try { if (fs.existsSync(bak)) bakVersion = maj.asarPackage(fs.readFileSync(bak)).version; } catch (e) {}
+  return { actuelle: app.getVersion(), electron: ELECTRON_V, installable: app.isPackaged && process.platform === 'win32',
+    ecriture: app.isPackaged ? maj.canWrite(res) : false, dossierProgramme: path.dirname(process.execPath), precedente: bakVersion, prete: majPrete ? majPrete.version : null };
+}
+async function majCheck() {
+  const base = majInfoBase();
+  try {
+    let dispo = null;
+    if (CONFIG.majSource === 'dossier') {
+      if (!CONFIG.majDossier) throw new Error('aucun dossier de mise à jour configuré');
+      dispo = await Promise.race([maj.checkDir(CONFIG.majDossier), new Promise((_, r) => setTimeout(() => r(new Error('dossier inaccessible')), 8000))]);
+    } else dispo = await maj.checkGithub(net.fetch, majCache);
+    majDispo = dispo;
+    return Object.assign(base, { dispo, nouvelle: !!dispo && maj.cmpVer(dispo.version, base.actuelle) > 0, source: CONFIG.majSource });
+  } catch (e) { return Object.assign(base, { erreur: e.message, source: CONFIG.majSource }); }
+}
+h('maj:etat', () => majInfoBase());
+h('maj:check', () => majCheck());
+h('maj:telecharger', async () => {
+  exigerAdmin('mettre à jour l\'application');
+  const info = majDispo;
+  if (!info) throw new Error("rechercher d'abord une mise à jour");
+  await fsp.mkdir(MAJ_DIR, { recursive: true });
+  const zip = path.join(MAJ_DIR, path.basename(info.nom));
+  if (info.source === 'github') await maj.fetchTo(net.fetch, info.url, zip, (d, t) => send('maj-progress', { d, t }));
+  else { send('maj-progress', { d: 0, t: info.taille }); await fsp.copyFile(info.chemin, zip); send('maj-progress', { d: info.taille, t: info.taille }); }
+  const sha = await maj.shaOf(net.fetch, info);
+  const r = await maj.prepare(zip, { current: app.getVersion(), electron: ELECTRON_V, expectedSha: sha, outDir: MAJ_DIR, signature: () => maj.sigOf(net.fetch, info) });
+  fsp.unlink(zip).catch(() => {});
+  majPrete = r; log(`Mise à jour ${r.version} téléchargée et contrôlée${sha ? ' (SHA-256 vérifié)' : ''}.`);
+  return Object.assign({ sha: !!sha }, r);
+});
+h('maj:fichier', async () => {
+  exigerAdmin('mettre à jour l\'application');
+  const d = await dialog.showOpenDialog(win, { title: 'Zip de mise à jour APA Comptage', properties: ['openFile'], filters: [{ name: 'Zip', extensions: ['zip'] }] });
+  if (d.canceled) return null;
+  const f = d.filePaths[0];
+  let sha = null; try { const m = /([0-9a-f]{64})/i.exec(fs.readFileSync(f + '.sha256', 'utf8')); sha = m ? m[1] : null; } catch (e) {}
+  const sigFichier = v => { for (const c of [path.join(path.dirname(f), maj.nomSig(v)), f + '.sig']) { try { return fs.readFileSync(c, 'utf8'); } catch (e) {} } return null; };
+  const r = await maj.prepare(f, { current: app.getVersion(), electron: ELECTRON_V, expectedSha: sha, outDir: MAJ_DIR, signature: sigFichier });
+  majPrete = r; log(`Mise à jour ${r.version} préparée depuis ${f}.`);
+  return Object.assign({ sha: !!sha }, r);
+});
+function lancerScript(opts) {
+  const base = majInfoBase();
+  if (!base.installable) return { ok: false, msg: "Installation possible uniquement depuis l'application Windows (APA_Comptage.exe)." };
+  if (!base.ecriture) return { ok: false, msg: `Le dossier du programme (${base.dossierProgramme}) n'est pas modifiable par cet utilisateur.` };
+  const script = path.join(app.getPath('temp'), 'apa_comptage_maj_' + Date.now() + '.cmd');
+  fs.writeFileSync(script, maj.installScript(Object.assign({ pid: process.pid, exe: process.execPath, resources: process.resourcesPath, marqueur: MARQUEUR }, opts)));
+  const l = maj.lanceur(script);
+  require('child_process').spawn(l.cmd, l.args, l.opts).unref();
+  setTimeout(() => app.quit(), 300);
+  return { ok: true };
+}
+h('maj:installer', () => {
+  exigerAdmin('mettre à jour l\'application');
+  if (!majPrete || !fs.existsSync(majPrete.file)) return { ok: false, msg: "Aucune mise à jour prête : la télécharger d'abord." };
+  log(`Installation de la version ${majPrete.version} (redémarrage).`);
+  return lancerScript({ newAsar: majPrete.file });
+});
+h('maj:retour', () => {
+  exigerAdmin('revenir à la version précédente');
+  if (!fs.existsSync(path.join(process.resourcesPath, 'app.asar.bak'))) return { ok: false, msg: 'Aucune version précédente conservée.' };
+  log('Retour à la version précédente (redémarrage).');
+  return lancerScript({ restore: true });
+});
+async function majAuto() {
+  if (!CONFIG.majAuto) return;
+  const r = await majCheck();
+  if (r.nouvelle) { log(`Mise à jour disponible : version ${r.dispo.version}.`); send('maj-dispo', r); }
+}
+
+/* ---------- Démarrage ---------- */
+app.commandLine.appendSwitch('lang', 'fr-FR');
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+if (process.platform === 'win32') app.setAppUserModelId('fr.spre.apa');
+app.whenReady().then(async () => {
+  registerProtocol();
+  await store.open(s => seed.run(s, ROOT));
+  log(`Démarrage APA Comptage ${app.getVersion()} · poste ${CONFIG.deviceName} (${CONFIG.deviceId}) · compte ${COMPTE} · données : ${DATA_DIR}`);
+  createWindow();
+  store.check();
+  startLoops();
+  setTimeout(majAuto, 20000); setInterval(majAuto, 6 * 3600 * 1000);
+});
+let quitting = false;
+app.on('before-quit', async (e) => {
+  if (quitting) return;
+  e.preventDefault(); quitting = true;
+  clearInterval(checkTimer); clearInterval(syncTimer);
+  try { store.flush(); if (store.status.reachable && store.status.pending) await Promise.race([store.sync('fermeture'), new Promise(r => setTimeout(r, 8000))]); } catch (err) {}
+  store.flush();
+  app.exit(0);
+});
+app.on('window-all-closed', () => app.quit());

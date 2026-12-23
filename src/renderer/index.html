@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; script-src 'self' app:; style-src 'self' app: 'unsafe-inline'; img-src 'self' app: data:; connect-src app:">
+<title>APA Comptage</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/apa.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <button class="ibtn" id="b-back" title="Retour" hidden>←</button>
+    <button class="ibtn" id="b-home" title="Accueil">⌂</button>
+    <div class="ttl"><b id="t-title"><span class="logo-dot"></span>APA Comptage</b><small id="t-sub">Comptage des aérosols prélevés sur filtre · LB5500</small></div>
+    <button class="op-sel" id="b-ident" title="Compte Windows"></button>
+    <button class="ibtn" id="b-admin" title="Mode administrateur">🔑</button>
+    <button class="chip-st" id="st-db" title="Base de données"><span class="spin"></span><span class="dot"></span><span class="txt">Base…</span></button>
+    <button class="ibtn" id="b-aide" title="Aide (F1)">?</button>
+    <button class="ibtn quit" id="b-quit" title="Quitter l'application">⏻</button>
+  </header>
+  <main id="view"></main>
+</div>
+<div class="toasts" id="toasts"></div>
+<script src="app://shared/calc.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/app.js"></script>
+<script src="js/modules/home.js"></script>
+<script src="js/modules/traitement.js"></script>
+<script src="js/modules/historique.js"></script>
+<script src="js/modules/referentiel.js"></script>
+<script src="js/modules/etalonnage.js"></script>
+<script src="js/modules/config.js"></script>
+<script src="js/modules/aide.js"></script>
+<script src="js/boot.js"></script>
+</body>
+</html>

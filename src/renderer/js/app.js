@@ -1,0 +1,97 @@
+/* Coquille de l'application : navigation, barre d'état (base), compte Windows et mode administrateur */
+'use strict';
+const App = {
+  routes: {}, stack: [], cur: null, config: {}, status: { db: {} }, modalOpen: 0, droits: { admin: false },
+
+  route(name, def) { this.routes[name] = def; },
+  get admin() { return !!this.droits.admin; },
+
+  async start() {
+    const s = await api.status();
+    this.config = s.config; this.status.db = s.db; this.version = s.version; this.dataDir = s.dataDir;
+    this.majDroits(await api.droits());
+    $('#b-home').onclick = () => this.home();
+    $('#b-back').onclick = () => this.back();
+    $('#b-quit').onclick = async () => { if (!this.occupe && await UI.confirm("Quitter l'application ?", { ok: 'Quitter', title: 'Quitter APA Comptage' })) api.quit(); };
+    $('#b-aide').onclick = () => this.go('aide');
+    document.addEventListener('keydown', e => { if (e.key === 'F1') { e.preventDefault(); this.go('aide'); } });
+    $('#st-db').onclick = () => this.go('config', { tab: 'base' });
+    $('#b-ident').onclick = () => UI.info('Compte et droits', `<p>Compte Windows : <b>${esc(this.droits.compte || '?')}</b><br>Poste : <b>${esc(this.droits.poste || '')}</b></p>
+      <p>Le traitement des comptages et la consultation sont ouverts à tous. Le référentiel, l'étalonnage et les réglages ne se modifient qu'en <b>mode administrateur</b> (bouton 🔑), mot de passe commun à tous les postes.</p>`);
+    $('#b-admin').onclick = () => this.basculerAdmin();
+    api.on('droits', d => this.majDroits(d));
+    api.on('trt-progress', p => { if (this._pg) this._pg(p); });
+    api.on('status', p => { Object.assign(this.status, p); this.paintStatus(); if (this._cfgPaint) try { this._cfgPaint(); } catch (e) {} });
+    api.on('data-changed', () => { if (this.cur && this.routes[this.cur.name].onData && !this.modalOpen) this.routes[this.cur.name].onData(); });
+    api.on('maj-progress', p => { if (this._majProgress) this._majProgress(p); });
+    api.on('maj-dispo', r => { this.majDispo = r.dispo.version; UI.toast(`Mise à jour ${r.dispo.version} disponible : Configuration → Mise à jour.`, '', 8000); });
+    window.addEventListener('unhandledrejection', e => { e.preventDefault(); UI.toast(UI.errMsg(e.reason), 'bad', 7000); });
+    this.paintStatus();
+    this.go('home');
+    api.pret();
+  },
+
+  majDroits(d) {
+    const avant = this.droits.admin;
+    this.droits = d;
+    $('#b-ident').textContent = (d.admin ? '🔑 ' : '👤 ') + (d.compte || '?');
+    $('#b-ident').className = 'op-sel' + (d.admin ? ' admin' : '');
+    $('#b-admin').classList.toggle('on', !!d.admin);
+    $('#b-admin').title = d.admin ? 'Quitter le mode administrateur' : 'Mode administrateur';
+    if (this.cur && avant !== d.admin && !this.modalOpen) this.render();
+  },
+  async basculerAdmin() {
+    const d = this.droits;
+    if (d.admin) { if (await UI.confirm('Quitter le mode administrateur ?', { ok: 'Quitter le mode admin' })) { await api.adminDeconnexion(); this.majDroits(await api.droits()); } return; }
+    if (!d.adminDefini) return this.definirMdp(true);
+    const m = UI.modal({ title: 'Mode administrateur', body: `<div class="fld"><label for="ad-m">Mot de passe</label><input id="ad-m" type="password" autocomplete="off"></div>`,
+      buttons: ['|', { label: 'Annuler' }, { label: 'Ouvrir', cls: 'pri', onClick: async mm => {
+        try { if (!await api.adminConnexion($('#ad-m', mm.body).value)) { UI.toast('Mot de passe incorrect.', 'bad'); return false; } }
+        catch (e) { UI.toast(UI.errMsg(e), 'bad'); return false; }
+        UI.toast('Mode administrateur ouvert (30 min, prolongé à chaque modification).', 'ok'); this.majDroits(await api.droits());
+      } }] });
+    const i = $('#ad-m', m.body); setTimeout(() => i.focus(), 50);
+    i.addEventListener('keydown', e => { if (e.key === 'Enter') $('.mf .pri', m.el).click(); });
+  },
+  definirMdp(premier) {
+    UI.modal({ title: premier ? 'Définir le mot de passe administrateur' : 'Changer le mot de passe administrateur',
+      body: `${premier ? '<p class="muted" style="margin-top:0">Aucun mot de passe administrateur n\'existe encore. Il sera commun à tous les postes (base réseau) et conservé sous forme chiffrée (le classeur APA-V3 le gardait en clair dans la macro).</p>' : ''}
+      <div class="form"><div class="fld"><label for="ad-a">Nouveau mot de passe (8 caractères au moins)</label><input id="ad-a" type="password" autocomplete="off"></div><div class="fld"><label for="ad-b">Confirmation</label><input id="ad-b" type="password" autocomplete="off"></div></div>`,
+      buttons: ['|', { label: 'Annuler' }, { label: 'Enregistrer', cls: 'pri', onClick: async mm => {
+        const x = $('#ad-a', mm.body).value, y = $('#ad-b', mm.body).value;
+        if (x.length < 8) { UI.toast('Au moins 8 caractères.', 'bad'); return false; }
+        if (x !== y) { UI.toast('Les deux saisies diffèrent.', 'bad'); return false; }
+        try { await api.adminDefinir(x); } catch (e) { UI.toast(UI.errMsg(e), 'bad'); return false; }
+        UI.toast('Mot de passe enregistré. Mode administrateur ouvert.', 'ok'); this.majDroits(await api.droits());
+      } }] });
+  },
+  /* bandeau des écrans modifiables seulement en mode administrateur */
+  bandeauAdmin() { return this.admin ? '' : '<ul class="alerts"><li>Consultation : les modifications demandent le <b>mode administrateur</b> (bouton 🔑 en haut à droite).</li></ul>'; },
+
+  /* ---------- navigation ---------- */
+  go(name, params = {}) { if (this.cur) this.stack.push(this.cur); this.cur = { name, params }; this.render(); },
+  back() { if (this.occupe) return; this.cur = this.stack.pop() || { name: 'home', params: {} }; this.render(); },
+  home() { if (this.occupe) return; this.stack = []; this.cur = { name: 'home', params: {} }; this.render(); },
+  setParams(p) { if (this.cur) Object.assign(this.cur.params, p); },
+  async render() {
+    const r = this.routes[this.cur.name]; const v = $('#view');
+    v.onclick = null; v.oninput = null; v.onchange = null; v.scrollTop = 0;   // aucun gestionnaire d'un écran précédent
+    const title = typeof r.title === 'function' ? r.title(this.cur.params) : r.title;
+    $('#t-title').innerHTML = `<span class="logo-dot"></span>${esc(title || 'APA Comptage')}`;
+    $('#t-sub').textContent = r.sub || (this.cur.name === 'home' ? `Comptage des aérosols prélevés sur filtre · LB5500 · v${this.version}` : 'APA Comptage');
+    $('#b-back').hidden = this.cur.name === 'home';
+    try { await r.render(v, this.cur.params || {}); }
+    catch (e) { console.error(e); v.innerHTML = `<div class="wrap"><ul class="alerts"><li class="bad">Erreur d'affichage : ${esc(UI.errMsg(e))}</li></ul></div>`; }
+  },
+  paintStatus() {
+    const d = this.status.db || {}, cd = $('#st-db'), net = d.mode === 'reseau';
+    cd.className = 'chip-st ' + (d.syncing ? 'syncing ' : '') + (!d.netPath ? 'warn' : net ? (d.pending ? 'warn' : 'ok') : 'bad');
+    $('.txt', cd).textContent = !d.netPath ? 'Base locale' : net ? (d.pending ? 'Réseau · envoi…' : 'Réseau') : `Local${d.pending ? ' · modifs en attente' : ''}`;
+    cd.title = (d.error || '') + (d.lastSync ? '\nDernière synchro : ' + UI.dateTime(d.lastSync) : '');
+  },
+
+  /* utilitaires communs */
+  badgeType(t) { return `<span class="badge ${t === 'definitif' ? 'b-def' : t === 'depistage' ? 'b-dep' : 'b-aut'}">${t === 'definitif' ? 'Définitif' : t === 'depistage' ? 'Dépistage' : 'Autre'}</span>`; },
+  act(v, inf, sd) { return v === null || v === undefined ? '<span class="badge b-bad">illisible</span>' : inf ? `<span class="inf">&lt; ${UI.fmt(sd, 4)}</span>` : UI.fmt(v, 4); },
+  async ouvrir(p) { try { const r = await api.openPath(p); if (r) UI.toast(r, 'bad'); } catch (e) { UI.toast(UI.errMsg(e), 'bad'); } }
+};

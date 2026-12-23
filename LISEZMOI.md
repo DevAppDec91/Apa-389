@@ -1,0 +1,74 @@
+# APA Comptage
+
+Traitement des comptages des aérosols prélevés sur filtre (APA) mesurés sur les compteurs LB5500 n°1 et n°2.
+Remplace le classeur **APA-V3.xlsm** ; même architecture que **SPRE Terrain** (application portable, données à côté du programme,
+base locale synchronisée avec une base réseau, mise à jour signée par `app.asar`).
+
+## Installation
+1. Décompresser `APA_Comptage-x.y.z-windows-x64.zip` dans un dossier (ex. `C:\Outils\APA_Comptage`), de préférence exclu de l'antivirus **avant** d'y copier le fichier.
+2. Lancer `APA_Comptage.exe`. Les données sont créées dans `APA_Comptage_donnees` à côté du programme (conservé lors d'une mise à jour).
+3. Bouton 🔑 : définir le mot de passe administrateur (commun à tous les postes).
+4. Configuration → **Base de données** : fichier partagé, ex. `\\alba\spr\PARTAGES\R1 - Radioprotection des installations\SARA\APA\apa_comptage.sqlite`.
+5. Configuration → **Dossiers** : vérifier les chemins (repris du classeur) puis « Tester l'accès ».
+6. Configuration → **Traitement et mails** : numérotation des semaines, durée de pose, mode d'envoi (Outlook, brouillon, aucun).
+
+Le référentiel des APA (156 filtres), l'étalonnage des deux LB5500, les seuils de décision et les chemins de la feuille *Config*
+du classeur APA-V3 sont repris au premier lancement. **Aucune adresse électronique n'est dans le programme** : les destinataires
+et l'adresse SARA se chargent avec un fichier Excel (APA et destinataires → **Import des adresses**).
+
+### Fichier Excel des adresses
+- Feuille des destinataires, une ligne d'en-têtes : `Installation` · `Prénom` · `Nom` · `Adresse` · `Actif` (facultatif : « non » pour désactiver).
+  L'installation doit être écrite comme dans le référentiel des APA (ex. `INB 35`). Sans adresse, celle-ci est proposée sous la forme prénom.nom@domaine.
+- Feuille facultative `Paramètres` : une ligne `Adresse SARA` | adresse déclarée dans les fichiers XML pour SARA.
+- Bouton « Télécharger le modèle » : fichier prêt à remplir, avec les installations du référentiel et les adresses déjà enregistrées.
+- Aperçu avant import (nouveaux, modifiés, erreurs) ; option pour supprimer les destinataires absents du fichier.
+
+## Utilisation
+Accueil → **Traiter les comptages** → *Analyser les dossiers* : aperçu de chaque fichier (type, dates, activités, lignes non reconnues),
+corrections éventuelles des dates, puis **Valider et traiter** : rapports PDF, XML SARA, fichier d'erreurs, envoi, archivage.
+
+## Corrections par rapport au classeur APA-V3
+| Classeur APA-V3 | APA Comptage |
+|---|---|
+| Fichier effacé au fil du traitement, sans aperçu | Aperçu ; fichier archivé en dernier, laissé en place en cas d'erreur |
+| Semaine 0 en début janvier, retrait reculé d'une semaine de trop, année choisie à la main | Semaine et année du jeudi de retrait |
+| Rapport, XML et mail nommés d'après la dernière installation lue | Un rapport, un XML et un envoi par installation |
+| Rapport / XML d'une même semaine écrasés | Nouveaux fichiers numérotés -2, -3… |
+| Mot de passe administrateur en clair dans la macro | Mot de passe chiffré (PBKDF2), commun aux postes |
+| Adresses construites avec les espaces en trop du prénom ou du nom | Adresses normalisées et contrôlées |
+| Comptage illisible compté 0 (`Val`) | Ligne signalée, non transmise |
+| Type reconnu sur le texte exact « 600.00 » / « 60.00 » | Type reconnu sur les temps configurés |
+| Aucune trace des résultats | Historique des mesures, réédition, export Excel, traçabilité |
+
+## Développement
+```
+npm ci
+npm test          # calculs, traitement des fichiers, base, mises à jour
+npm run test:ui   # interface de bout en bout (Xvfb)
+npm start
+npm run build:win
+```
+Dépôt : https://github.com/DevAppDec91/apa-389 (anciennement dossier `apa-comptage/` du dépôt `decmike91/suivi-tache`).
+Release : tag `apa389-vX.Y.Z` (workflow `.github/workflows/apa-comptage.yml`). Secrets à déclarer dans ce dépôt : `SPRE_SIGN_KEY` (clé privée de signature des mises à jour, la même que pour les versions 1.0.x), SignPath facultatif.
+
+## Versions
+### 1.0.2
+- Aucune adresse électronique ni aucun nom de destinataire dans le programme (dépôt public).
+- Nouvel onglet **APA et destinataires → Import des adresses** : chargement des destinataires et de l'adresse SARA depuis un fichier Excel, avec aperçu (nouveaux, modifiés, erreurs, absents), modèle à télécharger et suppression facultative des destinataires absents du fichier.
+- Mesures définitives bloquées tant que l'adresse SARA n'est pas configurée.
+- Mises à jour recherchées dans le dépôt DevAppDec91/apa-389. **Postes en 1.0.1 : installer cette version une fois avec « Installer depuis un fichier zip… »** (ils cherchent dans l'ancien dépôt).
+- Postes déjà installés : les destinataires et l'adresse SARA enregistrés dans la base sont conservés.
+
+### 1.0.1 (audit du code)
+- Validation « tout ou rien » : en cas d'échec (rapport, réseau…), aucun XML ni rapport n'est laissé et le fichier du compteur est remis en place. Un nouvel essai ne crée plus de doublon dans SARA.
+- Fichiers SARA écrits sous un nom provisoire puis renommés : SARA ne lit jamais un fichier à moitié écrit.
+- Type de mesure déterminé par la majorité des lignes (une ligne à 60 s en tête ne fait plus passer un fichier définitif en dépistage).
+- Lignes non transmises à SARA : temps de mesure différent du temps configuré, identifiant SARA manquant dans le référentiel.
+- Signalés : même filtre présent deux fois dans un fichier, comptages sans nom de filtre, fichier en cours d'écriture par le compteur (non coché).
+- Verrou entre postes maintenu pendant un long traitement ; verrou abandonné repris sans conflit.
+- Historique enregistré avant les envois de mails ; un échec d'enregistrement est signalé sans masquer le traitement réussi.
+- Réglages : un second clic sur un choix ne le vide plus (« Pas d'envoi » cliqué deux fois redevenait « Envoi par Outlook »).
+- Aperçu : les dates corrigées à la main ne sont plus perdues quand le mode administrateur se ferme.
+- Écran Étalonnage : n'entraîne plus d'erreur sur les écrans ouverts ensuite.
+- Destinataires retrouvés malgré une différence d'espaces ou de majuscules dans le nom de l'installation.
+- Rapport PDF généré depuis un fichier temporaire (un logo volumineux faisait échouer le traitement) et sans accès réseau.

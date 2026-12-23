@@ -1,0 +1,30 @@
+/* Compléments propres à APA Comptage (le reste : feuille de style de SPRE Terrain) */
+.lot{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px;overflow:hidden}
+.lot.off{opacity:.62}
+.lot .lh{display:flex;gap:12px;align-items:flex-start;padding:14px 16px}
+.lot .lh .chk input{width:24px;height:24px}
+.lot .lh .info{flex:1;min-width:0}
+.lot .lh .info b{font-size:16.5px}
+.lot .meta{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--muted);font-size:14px;margin-top:4px}
+.lot .meta b{color:var(--ink);font-weight:600;font-size:14px}
+.lot .alerts{margin:0 16px 10px}
+.lot details{border-top:1px solid var(--line)}
+.lot summary{padding:10px 16px;cursor:pointer;color:var(--muted);font-size:14px}
+.lot details .tbl-wrap{margin:0 12px 12px;max-height:46vh}
+.b-def{background:#e0ecff;color:#1d4ed8}.b-dep{background:#f3e8ff;color:#7c3aed}.b-aut{background:#eceff3;color:#475569}
+.b-ok{background:var(--ok-soft);color:var(--ok)}.b-bad{background:var(--bad-soft);color:var(--bad)}.b-warn{background:var(--warn-soft);color:var(--warn)}.b-mut{background:#eef0f3;color:var(--muted)}
+tr.rouge td{color:#c8102e}
+.inf{color:var(--muted)}
+.footer-bar{position:sticky;bottom:-28px;background:var(--bg);padding:12px 0 4px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line)}
+.footer-bar .sp{flex:1}
+.prog{height:8px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
+table.et td input{width:110px;min-height:40px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:var(--field);text-align:right}
+table.et td input:disabled{background:#f3f4f6;color:var(--ink)}
+.small{font-size:13px}
+.mono{overflow-wrap:anywhere;font-family:Consolas,"Courier New",monospace;font-size:13px}
+.journal{max-height:60vh;overflow:auto;background:#0f1115;color:#d1d5db;border-radius:12px;padding:12px;font:12.5px/1.5 Consolas,monospace;white-space:pre-wrap}
+.aide h3{margin:18px 0 6px}.aide p,.aide li{max-width:900px}
+#app{min-width:0;width:100%}
+.top .ttl{min-width:0}
+#t-info{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

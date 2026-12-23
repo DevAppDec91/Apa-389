@@ -1,0 +1,209 @@
+/* Configuration : dossiers, traitement (semaines, mails), format du fichier LB5500, rapport, base, mise à jour, poste, administrateur, historique */
+'use strict';
+const ONGLETS_CFG = [['dossiers', 'Dossiers'], ['traitement', 'Traitement et mails'], ['fichier', 'Fichier du LB5500'], ['rapport', 'Rapport'], ['base', 'Base de données'],
+  ['maj', 'Mise à jour'], ['poste', 'Poste et journal'], ['admin', 'Administrateur'], ['histo', 'Historique']];
+App.route('config', {
+  title: 'Configuration',
+  async render(v, p) {
+    const tab = ONGLETS_CFG.some(([k]) => k === p.tab) ? p.tab : 'dossiers';
+    v.innerHTML = `<div class="wrap">${App.bandeauAdmin()}<div class="tabs">${ONGLETS_CFG.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div id="pane"></div></div>`;
+    $$('.tabs button', v).forEach(b => b.onclick = () => { App.setParams({ tab: b.dataset.t }); App.render(); });
+    App._cfgPaint = null; App._majProgress = null;
+    const [P, s] = await Promise.all([api.params(), api.status()]);
+    App.config = s.config;
+    await CFG[tab]($('#pane', v), P, s);
+    if (!App.admin) $$('#pane input, #pane select, #pane textarea', v).forEach(i => { if (!i.dataset.libre) i.disabled = true; });
+  }
+});
+const enregistrer = async (k, val, motif) => { try { await api.setParam(k, val, motif); UI.toast('Enregistré.', 'ok'); return true; } catch (e) { UI.toast(UI.errMsg(e), 'bad', 6000); return false; } };
+const mo = n => n ? (n / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mo' : '—';
+
+const CFG = {
+  /* ---------- dossiers (feuille Config, colonne J) ---------- */
+  async dossiers(pane, P) {
+    const F = [
+      { k: 'resultats', l: 'Résultats des compteurs (contient LB5500-1 et LB5500-2)', t: 'dir', wide: true },
+      { k: 'definitif', l: 'Archive des fichiers définitifs (sous-dossier année-semaine)', t: 'dir', wide: true },
+      { k: 'depistage', l: 'Archive des fichiers de dépistage', t: 'dir', wide: true },
+      { k: 'autre', l: 'Archive des autres fichiers (temps de comptage non reconnu)', t: 'dir', wide: true },
+      { k: 'rapports', l: 'Rapports PDF', t: 'dir', wide: true },
+      { k: 'xml', l: 'Fichiers XML pour SARA', t: 'dir', wide: true },
+      { k: 'erreur', l: 'Fichiers d\'erreurs (lignes non transmises)', t: 'dir', wide: true }];
+    pane.innerHTML = `<div class="card"><h3>Dossiers de travail</h3>${UI.form(F, P.chemins)}
+      <div class="bar" style="margin-top:14px"><button class="btn" id="d-test" data-ro-ok="1">Tester l'accès</button><span class="sp"></span>${App.admin ? '<button class="btn pri" id="d-save">Enregistrer</button>' : ''}</div><div id="d-res"></div></div>`;
+    UI.bind(pane);
+    $('#d-test', pane).onclick = async () => {
+      const r = await api.testerDossiers(UI.read(pane, F));
+      $('#d-res', pane).innerHTML = `<ul class="alerts">${Object.entries(r).map(([k, x]) => `<li class="${x.ok ? 'ok' : 'bad'}">${esc((F.find(f => f.k === k) || { l: k }).l)} : ${esc(x.msg)}</li>`).join('')}</ul>`;
+    };
+    const s = $('#d-save', pane); if (s) s.onclick = () => enregistrer('chemins', Object.assign({}, P.chemins, UI.read(pane, F)), 'dossiers de travail');
+  },
+
+  /* ---------- traitement et mails ---------- */
+  async traitement(pane, P) {
+    const T = P.traitement;
+    const F = [
+      { k: 'semaine', l: 'Numérotation des semaines', t: 'seg', opts: [{ v: 'excel', l: 'NO.SEMAINE Excel (APA-V3)' }, { v: 'iso', l: 'ISO 8601' }], wide: true,
+        hint: 'Semaine du jeudi de retrait. « Excel » : semaines du dimanche au samedi, numérotation du classeur APA-V3 (à garder pour la continuité dans SARA). « ISO » : lundi au dimanche, norme européenne. Les deux diffèrent certaines années (2027 : ISO = Excel − 1).' },
+      { k: 'dureePose', l: 'Durée de pose par défaut', t: 'seg', opts: [{ v: '7', l: '7 jours' }, { v: '14', l: '14 jours' }] },
+      { k: 'emailSara', l: 'Adresse déclarée dans les fichiers SARA (balise Email)', hint: 'Obligatoire pour traiter les mesures définitives. Se charge aussi par l\'import Excel des adresses.' },
+      { k: 'nomApp', l: 'Nom d\'application SARA (balise NomApp)' },
+      { k: 'mail', l: 'Envoi des rapports', t: 'seg', wide: true, opts: [{ v: 'outlook', l: 'Envoi par Outlook' }, { v: 'brouillon', l: 'Message ouvert dans Outlook (vérifier puis envoyer)' }, { v: 'aucun', l: 'Pas d\'envoi' }] },
+      { k: 'joindrePdf', l: 'Joindre le PDF au message (en plus du lien vers le partage)', t: 'check' },
+      { k: 'domaine', l: 'Domaine des adresses proposées (prénom.nom@…)' },
+      { k: 'signature', l: 'Signature des messages', ph: 'compte Windows si vide' }];
+    pane.innerHTML = `<div class="card"><h3>Traitement</h3>${UI.form(F, Object.assign({}, T, { dureePose: String(T.dureePose) }))}
+      <div class="bar" style="margin-top:14px"><span class="sp"></span>${App.admin ? '<button class="btn pri" id="t-save">Enregistrer</button>' : ''}</div></div>`;
+    UI.bind(pane);
+    const s = $('#t-save', pane); if (s) s.onclick = () => {
+      const o = UI.read(pane, F); o.dureePose = +o.dureePose || 7; o.semaine = o.semaine || 'excel'; o.mail = o.mail || 'outlook';
+      if (o.emailSara && !Calc.emailValide(o.emailSara)) return UI.toast('Adresse SARA invalide.', 'bad');
+      enregistrer('traitement', Object.assign({}, T, o), 'réglages du traitement');
+    };
+  },
+
+  /* ---------- format du fichier exporté par le LB5500 ---------- */
+  async fichier(pane, P) {
+    const C = P.csv;
+    const F = [{ k: 'separateur', l: 'Séparateur', t: 'seg', opts: [{ v: ';', l: 'point-virgule' }, { v: ',', l: 'virgule' }, { v: '\t', l: 'tabulation' }] },
+      { k: 'formatDate', l: 'Format de la date', t: 'seg', opts: [{ v: 'jma', l: 'jj/mm/aaaa' }, { v: 'mja', l: 'mm/jj/aaaa' }] },
+      { k: 'ligneDate', l: 'Ligne de la date du comptage', t: 'num' }, { k: 'colDate', l: 'Colonne de la date', t: 'num' },
+      { k: 'premiereLigne', l: 'Première ligne de mesure', t: 'num' }, { k: 'colNom', l: 'Colonne du nom du filtre', t: 'num' },
+      { k: 'colTemps', l: 'Colonne du temps de comptage', t: 'num' }, { k: 'colA', l: 'Colonne des coups α', t: 'num' }, { k: 'colB', l: 'Colonne des coups β', t: 'num' }];
+    pane.innerHTML = `<div class="card"><h3>Fichier exporté par le LB5500</h3><p class="muted" style="margin-top:0">Numéros à partir de 1 (colonne A = 1). Valeurs du classeur APA-V3 : date en B1, nom en A, temps en D, coups α en F, coups β en G, mesures à partir de la ligne 2.</p>
+      ${UI.form(F, C)}<div class="bar" style="margin-top:14px"><button class="btn" id="f-def">Valeurs d'APA-V3</button><span class="sp"></span>${App.admin ? '<button class="btn pri" id="f-save">Enregistrer</button>' : ''}</div></div>`;
+    UI.bind(pane);
+    $('#f-def', pane).onclick = () => { if (App.admin) { pane.innerHTML = ''; CFG.fichier(pane, Object.assign({}, P, { csv: Calc.DEFAUTS.csv })); } };
+    const s = $('#f-save', pane); if (s) s.onclick = () => {
+      const o = UI.read(pane, F);
+      for (const k of ['ligneDate', 'colDate', 'premiereLigne', 'colNom', 'colTemps', 'colA', 'colB']) if (!(o[k] >= 1 && Number.isInteger(o[k]))) return UI.toast('Numéros de ligne et de colonne : entiers à partir de 1.', 'bad');
+      enregistrer('csv', Object.assign({}, C, o, { separateur: o.separateur || ';', formatDate: o.formatDate || 'jma' }), 'format du fichier LB5500');
+    };
+  },
+
+  /* ---------- rapport PDF ---------- */
+  async rapport(pane, P) {
+    const R = P.rapport;
+    pane.innerHTML = `<div class="card"><h3>En-tête du rapport</h3><div class="form">
+      <div class="fld wide"><label for="r-e">Lignes de l'en-tête (une par ligne)</label><textarea id="r-e" rows="4">${esc((R.entete || []).join('\n'))}</textarea></div>
+      <div class="fld wide"><label for="r-t">Titre</label><input id="r-t" value="${esc(R.titre || '')}"></div></div>
+      <div class="bar" style="margin-top:14px">${App.admin ? '<button class="btn" id="r-logo">Logo (PNG)…</button>' : ''}<span class="sp"></span>${App.admin ? '<button class="btn pri" id="r-save">Enregistrer</button>' : ''}</div></div>`;
+    const s = $('#r-save', pane); if (s) s.onclick = () => enregistrer('rapport', { entete: $('#r-e', pane).value.split('\n').map(x => x.trim()).filter(Boolean), titre: $('#r-t', pane).value.trim() || Calc.DEFAUTS.rapport.titre }, 'en-tête du rapport');
+    const l = $('#r-logo', pane); if (l) l.onclick = async () => { if (await api.setLogo()) UI.toast('Logo enregistré : il figurera sur les prochains rapports.', 'ok'); };
+  },
+
+  /* ---------- base de données (comme SPRE Terrain) ---------- */
+  async base(pane, P, s) {
+    const cfg = s.config;
+    pane.innerHTML = `<div class="card"><h3>Base réseau</h3>
+      <p class="muted" style="margin-top:0">Fichier SQLite partagé (ex. <code>\\\\alba\\spr\\PARTAGES\\…\\APA\\apa_comptage.sqlite</code>) : référentiel, étalonnage, réglages et historique des mesures communs à tous les postes. Chaque poste travaille sur sa base locale et la synchronise dès que le partage est accessible.</p>
+      <div class="form"><div class="fld wide"><label for="c-net">Fichier de la base réseau</label><div class="inrow"><input id="c-net" type="text" value="${esc(cfg.netDbPath || '')}" placeholder="\\\\serveur\\partage\\APA\\apa_comptage.sqlite"><button class="btn" id="c-browse">Choisir le dossier…</button></div></div>
+      <div class="fld"><label for="c-int">Synchronisation périodique (s)</label><input id="c-int" type="text" inputmode="numeric" value="${esc(cfg.syncIntervalSec)}"></div></div>
+      <div class="bar" style="margin-top:14px"><button class="btn" id="c-test" data-ro-ok="1">Tester l'emplacement</button><span id="c-tres"></span><span class="sp"></span>${App.admin ? '<button class="btn pri" id="c-save">Enregistrer</button>' : ''}</div></div>
+      <div class="card"><h3>État</h3><div class="kv" id="c-st"></div>
+      <div class="bar" style="margin-top:14px"><button class="btn pri" id="c-sync">Synchroniser maintenant</button><span class="sp"></span><button class="btn" id="c-exp">Copie de la base locale…</button></div></div>`;
+    const paint = () => {
+      const d = App.status.db || {};
+      $('#c-st', pane).innerHTML = [['Mode', d.mode === 'reseau' ? '<span class="badge b-ok">Réseau</span>' : '<span class="badge b-warn">Local</span>'], ['Base réseau', d.netPath ? esc(d.netPath) : '<span class="muted">non configurée</span>'],
+        ['Dernière synchronisation', UI.dateTime(d.lastSync)], ['Modifications locales en attente', d.pending ? '<span class="badge b-warn">Oui</span>' : '<span class="badge b-ok">Non</span>'],
+        ['Message', esc(d.error || '—')], ['Horloge', d.horloge ? `<span class="badge b-bad">${esc(d.horloge)}</span>` : '<span class="badge b-ok">cohérente</span>'], ['Données locales', `<span class="mono">${esc(s.dataDir)}</span>`]
+      ].map(([k, x]) => `<span>${k}</span><span>${x}</span>`).join('');
+    };
+    App._cfgPaint = paint; paint();
+    $('#c-browse', pane).onclick = async () => { const d = await api.openDir({ title: 'Dossier réseau de la base' }); if (d) $('#c-net', pane).value = d.replace(/[\\/]+$/, '') + (d.includes('/') && !d.includes('\\') ? '/' : '\\') + 'apa_comptage.sqlite'; };
+    $('#c-test', pane).onclick = async () => {
+      const r = await api.netTest($('#c-net', pane).value.trim());
+      $('#c-tres', pane).innerHTML = !r.ok ? '<span class="badge b-bad">Dossier inaccessible</span>' : !r.writable ? '<span class="badge b-warn">Lecture seule</span>' : `<span class="badge b-ok">OK · ${r.exists ? 'base existante' : 'la base sera créée'}</span>`;
+    };
+    const sv = $('#c-save', pane); if (sv) sv.onclick = async () => {
+      const netDbPath = $('#c-net', pane).value.trim();
+      if (netDbPath && !/\.(sqlite|db)$/i.test(netDbPath)) return UI.toast('Indiquer le chemin complet du fichier (…\\apa_comptage.sqlite).', 'bad');
+      try { App.config = await api.setConfig({ netDbPath, syncIntervalSec: Math.max(15, Calc.num($('#c-int', pane).value) || 60) }); UI.toast('Configuration enregistrée.', 'ok'); } catch (e) { UI.toast(UI.errMsg(e), 'bad'); }
+    };
+    $('#c-sync', pane).onclick = async () => { const r = await api.syncNow(); UI.toast(r && r.ok === false ? r.msg : 'Synchronisation effectuée.', r && r.ok === false ? 'bad' : 'ok'); };
+    $('#c-exp', pane).onclick = async () => { const f = await api.exportDb(); if (f) UI.toast('Copie enregistrée.', 'ok'); };
+  },
+
+  /* ---------- mise à jour (même mécanisme que SPRE Terrain) ---------- */
+  async maj(pane, P, s) {
+    const cfg = s.config, e = await api.majEtat();
+    pane.innerHTML = `<div class="card"><h3>Version installée</h3><div class="kv"><span>APA Comptage</span><span>${esc(e.actuelle)}</span><span>Moteur Electron</span><span>${esc(e.electron)}</span>
+      <span>Dossier du programme</span><span>${esc(e.dossierProgramme)}</span>
+      <span>Installation automatique</span><span>${e.installable ? (e.ecriture ? '<span class="badge b-ok">possible</span>' : '<span class="badge b-bad">dossier du programme en lecture seule</span>') : '<span class="badge b-mut">uniquement dans l\'application Windows</span>'}</span>
+      <span>Version précédente conservée</span><span>${e.precedente ? esc(e.precedente) : '—'}</span></div></div>
+      <div class="card"><h3>Où chercher les mises à jour</h3><div class="form">
+      <div class="fld"><label>Source</label><div class="seg" id="mj-src"><button data-v="github" class="${cfg.majSource !== 'dossier' ? 'on' : ''}">GitHub (Internet)</button><button data-v="dossier" class="${cfg.majSource === 'dossier' ? 'on' : ''}">Dossier réseau</button></div></div>
+      <div class="fld wide" id="mj-dir-f"><label for="mj-dir">Dossier contenant les fichiers APA_Comptage-x.y.z-mise-a-jour.zip (et .sha256, .sig)</label><div class="inrow"><input id="mj-dir" type="text" value="${esc(cfg.majDossier || '')}"><button class="btn" id="mj-dir-b">Parcourir…</button></div></div>
+      <div class="fld"><span class="lbl">&nbsp;</span><label class="chk"><input type="checkbox" id="mj-auto" ${cfg.majAuto !== false ? 'checked' : ''}> Rechercher automatiquement au démarrage</label></div></div>
+      ${App.admin ? '<div class="bar" style="margin-top:12px"><span class="sp"></span><button class="btn" id="mj-save">Enregistrer</button></div>' : ''}</div>
+      <div class="card"><h3>Rechercher et installer</h3><div class="bar"><button class="btn pri" id="mj-chk" data-ro-ok="1">Rechercher une mise à jour</button>${App.admin ? '<button class="btn" id="mj-file">Installer depuis un fichier zip…</button>' : ''}<span class="sp"></span>${e.precedente && App.admin ? `<button class="btn danger" id="mj-back">Revenir à la version ${esc(e.precedente)}</button>` : ''}</div><div id="mj-res"></div></div>`;
+    const src = () => $('#mj-src .on', pane).dataset.v;
+    const showDir = () => { $('#mj-dir-f', pane).style.display = src() === 'dossier' ? '' : 'none'; };
+    $$('#mj-src button', pane).forEach(b => b.onclick = () => { if (!App.admin) return; $$('#mj-src button', pane).forEach(x => x.classList.toggle('on', x === b)); showDir(); });
+    showDir();
+    $('#mj-dir-b', pane).onclick = async () => { const d = await api.openDir({ title: 'Dossier des mises à jour' }); if (d) $('#mj-dir', pane).value = d; };
+    const save = async () => { if (App.admin) App.config = await api.setConfig({ majSource: src(), majDossier: $('#mj-dir', pane).value.trim(), majAuto: $('#mj-auto', pane).checked }); };
+    if ($('#mj-save', pane)) $('#mj-save', pane).onclick = async () => { await save(); UI.toast('Réglages enregistrés.', 'ok'); };
+    const res = $('#mj-res', pane);
+    const pret = r => {
+      res.innerHTML = `<ul class="alerts"><li class="ok">Version ${esc(r.version)} téléchargée et contrôlée (signature${r.sha ? ', empreinte SHA-256' : ''})${r.plusRecente ? '' : ' — elle n\'est pas plus récente que la version installée'}.</li></ul>
+        <div class="bar"><span class="muted">L'application va se fermer, remplacer son code (app.asar ; le programme .exe et les données ne changent pas) puis redémarrer.</span><span class="sp"></span><button class="btn pri" id="mj-go">Installer et redémarrer</button></div>`;
+      $('#mj-go', res).onclick = async () => { if (!await UI.confirm(`Installer la version ${esc(r.version)} et redémarrer ?`, { ok: 'Installer et redémarrer' })) return; const x = await api.majInstaller(); if (!x.ok) UI.info('Installation impossible', `<p>${esc(x.msg)}</p>`); };
+    };
+    App._majProgress = p => { const b = $('#mj-bar', pane); if (b) { b.style.width = (p.t ? Math.round(100 * p.d / p.t) : 0) + '%'; $('#mj-txt', pane).textContent = `${mo(p.d)} / ${mo(p.t)}`; } };
+    $('#mj-chk', pane).onclick = async () => {
+      await save().catch(() => {});
+      res.innerHTML = '<div class="muted">Recherche…</div>';
+      const r = await api.majCheck();
+      if (r.erreur) { res.innerHTML = `<ul class="alerts"><li class="bad">Recherche impossible : ${esc(r.erreur)}</li></ul>`; return; }
+      if (!r.dispo) { res.innerHTML = '<ul class="alerts"><li>Aucun fichier de mise à jour trouvé.</li></ul>'; return; }
+      if (!r.nouvelle) { res.innerHTML = `<ul class="alerts"><li class="ok">APA Comptage est à jour (version ${esc(r.actuelle)}).</li></ul>`; return; }
+      res.innerHTML = `<div class="subcard"><b>Version ${esc(r.dispo.version)} disponible</b> <span class="muted">(installée : ${esc(r.actuelle)}) · ${mo(r.dispo.taille)}</span>
+        ${r.dispo.notes ? `<div class="small" style="white-space:pre-wrap;max-height:180px;overflow:auto;margin-top:8px">${esc(r.dispo.notes.replace(/[*#`]/g, '').trim())}</div>` : ''}
+        ${App.admin ? '<div class="bar" style="margin:10px 0 0"><span class="sp"></span><button class="btn pri" id="mj-dl">Télécharger et vérifier</button></div>' : '<p class="muted">Installation : mode administrateur.</p>'}</div>`;
+      const dl = $('#mj-dl', res); if (dl) dl.onclick = async () => {
+        res.innerHTML = `<div class="subcard"><b>Téléchargement…</b><div class="prog"><i id="mj-bar"></i></div><div class="small muted" id="mj-txt"></div></div>`;
+        try { pret(await api.majTelecharger()); } catch (err) { res.innerHTML = `<ul class="alerts"><li class="bad">Échec : ${esc(UI.errMsg(err))}</li></ul>`; }
+      };
+    };
+    const f = $('#mj-file', pane); if (f) f.onclick = async () => { try { const r = await api.majFichier(); if (r) pret(r); } catch (err) { res.innerHTML = `<ul class="alerts"><li class="bad">${esc(UI.errMsg(err))}</li></ul>`; } };
+    const b = $('#mj-back', pane); if (b) b.onclick = async () => { if (!await UI.confirm(`Revenir à la version ${esc(e.precedente)} et redémarrer ?`, { ok: 'Revenir et redémarrer', danger: true })) return; const x = await api.majRetour(); if (!x.ok) UI.info('Retour impossible', `<p>${esc(x.msg)}</p>`); };
+  },
+
+  /* ---------- poste et journal ---------- */
+  async poste(pane, P, s) {
+    const cfg = s.config;
+    pane.innerHTML = `<div class="card"><h3>Ce poste</h3><div class="form">
+      <div class="fld"><label for="p-n">Nom du poste</label><input id="p-n" value="${esc(cfg.deviceName || '')}"></div>
+      <div class="fld"><label for="p-z">Taille de l'affichage</label><select id="p-z">${[['auto', 'Automatique'], ['0.9', '90 %'], ['1', '100 %'], ['1.15', '115 %'], ['1.3', '130 %']].map(([x, l]) => `<option value="${x}" ${String(cfg.zoom) === x ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="fld"><span class="lbl">&nbsp;</span><label class="chk"><input type="checkbox" id="p-fs" ${cfg.fullscreen ? 'checked' : ''}> Plein écran</label></div></div>
+      <div class="bar" style="margin-top:12px"><button class="btn" id="p-dir" data-ro-ok="1">Ouvrir le dossier des données</button><span class="sp"></span>${App.admin ? '<button class="btn pri" id="p-save">Enregistrer</button>' : ''}</div></div>
+      <div class="card"><h3>Journal</h3><div class="journal">${esc((s.log || []).slice().reverse().join('\n'))}</div></div>`;
+    $('#p-dir', pane).onclick = () => api.openDataDir();
+    const sv = $('#p-save', pane); if (sv) sv.onclick = async () => {
+      try { App.config = await api.setConfig({ deviceName: $('#p-n', pane).value.trim(), zoom: $('#p-z', pane).value === 'auto' ? 'auto' : +$('#p-z', pane).value, fullscreen: $('#p-fs', pane).checked }); UI.toast('Enregistré.', 'ok'); } catch (e) { UI.toast(UI.errMsg(e), 'bad'); }
+    };
+  },
+
+  /* ---------- administrateur ---------- */
+  async admin(pane) {
+    const d = App.droits;
+    pane.innerHTML = `<div class="card"><h3>Mot de passe administrateur</h3>
+      <p>Le mode administrateur (bouton 🔑) permet de modifier le référentiel, l'étalonnage et les réglages. Il se ferme après 30 minutes sans modification. Le mot de passe est commun à tous les postes et conservé sous forme chiffrée (PBKDF2) dans la base.</p>
+      <p>État : ${d.adminDefini ? '<span class="badge b-ok">mot de passe défini</span>' : '<span class="badge b-warn">aucun mot de passe : à définir</span>'} ${d.admin ? '<span class="badge b-ok">mode administrateur ouvert</span>' : ''}</p>
+      <div class="bar">${!d.adminDefini ? '<button class="btn pri" id="a-def" data-ro-ok="1">Définir le mot de passe</button>' : d.admin ? '<button class="btn" id="a-chg">Changer le mot de passe</button>' : ''}</div></div>`;
+    const a = $('#a-def', pane) || $('#a-chg', pane); if (a) a.onclick = () => App.definirMdp(!d.adminDefini);
+  },
+
+  /* ---------- historique des modifications ---------- */
+  async histo(pane) {
+    pane.innerHTML = `<div class="bar"><select id="h-t" data-libre="1"><option value="">Toutes les données</option>${Object.entries(UI.LIB_TABLES).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>
+      <select id="h-a" data-libre="1"><option value="">Toutes les actions</option><option value="création">Créations</option><option value="modification">Modifications</option><option value="suppression">Suppressions</option><option value="conflit">Conflits de synchronisation</option></select>
+      <input type="search" id="h-q" data-libre="1" placeholder="Rechercher (opérateur, motif, valeur…)" style="min-height:48px;border:1px solid var(--line);border-radius:11px;padding:0 12px;min-width:280px"></div><div id="h-l"></div>`;
+    let L = [];
+    const load = async () => { L = await api.historique({ table: $('#h-t', pane).value || undefined, action: $('#h-a', pane).value || undefined, limite: 1500 }); paint(); };
+    const paint = () => { const q = UI.norm($('#h-q', pane).value); $('#h-l', pane).innerHTML = UI.histoTable(L.filter(h => h.ligne_id !== 'admin_mdp').filter(h => !q || UI.norm([h.auteur, h.motif, h.poste, JSON.stringify(h.avant), JSON.stringify(h.apres)].join(' ')).includes(q)).slice(0, 500)); };
+    $('#h-t', pane).onchange = load; $('#h-a', pane).onchange = load; $('#h-q', pane).oninput = paint;
+    load();
+  }
+};
