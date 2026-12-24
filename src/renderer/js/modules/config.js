@@ -198,16 +198,26 @@ const CFG = {
 
   /* ---------- droits de modification (administrateur) ---------- */
   async droits(pane) {
-    const [d, lots] = await Promise.all([api.droitsListe(), api.list('lots')]);
+    const lots = await api.list('lots'); let d = await api.droitsListe();
     let L = d.gestionnaires.map(g => Object.assign({}, g));
     const vus = [...new Set(lots.map(l => Droits.compte(l.operateur)).filter(Boolean).concat([Droits.compte(App.droits.compte)]))].sort();
+    const ETAT = {
+      signee: ['ok', 'Liste signée par l\'administrateur : reconnue sur ce poste.'],
+      aucune: ['', 'Aucune liste enregistrée : tout le monde est utilisateur.'],
+      'sans-cle': ['warn', 'Clé de signature pas encore créée : fermez puis rouvrez le mode administrateur, puis enregistrez la liste.'],
+      'non-signee': ['bad', 'Liste non signée ou modifiée hors de l\'application : aucun gestionnaire n\'est reconnu. Vérifiez la liste ci-dessous puis enregistrez-la pour la signer.'],
+      'cle-inconnue': ['bad', 'La clé de signature de la base n\'est pas celle que ce poste connaît : aucun gestionnaire n\'est reconnu. Si la clé a été recréée par un administrateur, acceptez-la ; sinon, la base a pu être modifiée hors de l\'application.']
+    };
     const dessiner = () => {
-      pane.innerHTML = `<div class="card"><h3>Groupes</h3>
+      const [cls, txt] = ETAT[d.etat] || ['', d.etat];
+      pane.innerHTML = `<ul class="alerts"><li class="${cls}">${esc(txt)}${d.etat === 'cle-inconnue' ? ' <button class="btn sm" id="g-cle">Accepter la clé de la base</button>' : ''}</li>
+        ${d.signable ? '' : '<li class="bad">Clé de signature non ouverte dans cette session : fermez puis rouvrez le mode administrateur (bouton 🔑) pour enregistrer les droits.</li>'}</ul>
+        <div class="card"><h3>Groupes</h3>
         <table class="t"><thead><tr><th>Groupe</th><th>Qui</th><th>Accès</th></tr></thead><tbody>
         <tr><td><b>Utilisateurs</b></td><td>Toute personne qui ouvre l'application (rôle par défaut)</td><td>Traiter les comptages · Historique des mesures</td></tr>
         <tr><td><b>Gestionnaires</b></td><td>Comptes Windows nommés ci-dessous</td><td>+ APA et destinataires · Étalonnage LB5500 · Mise à jour (ajouts et modifications)</td></tr>
         <tr><td><b>Administrateur</b></td><td>Mode administrateur (mot de passe, bouton 🔑)</td><td>Tout : configuration, droits, suppressions de données, mode test</td></tr></tbody></table>
-        <p class="muted small">Seul l'administrateur modifie les droits et supprime des données. Les droits sont enregistrés dans la base (partagés par tous les postes) et recopiés sur ce poste : <span class="mono">${esc(d.local)}</span>.</p></div>
+        <p class="muted small">Seul l'administrateur modifie les droits et supprime des données. La liste est <b>signée</b> avec une clé protégée par le mot de passe administrateur : modifiée hors de l'application, elle n'est plus reconnue. Elle est enregistrée dans la base (partagée par tous les postes) et recopiée en lecture seule sur ce poste : <span class="mono">${esc(d.local)}</span>.</p></div>
         <div class="card"><h3>Gestionnaires (${L.length})</h3>
         ${L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Compte Windows (matricule)</th><th>Nom</th><th>Nommé le</th><th>Par</th><th></th></tr></thead><tbody>
           ${L.map((g, i) => `<tr><td class="mono">${esc(g.compte)}</td><td>${esc(g.nom || '')}</td><td>${g.ajoute_le ? UI.date(g.ajoute_le) : '<span class="badge b-warn">à enregistrer</span>'}</td><td>${esc(g.par || '')}</td><td><button class="btn sm danger" data-retirer="${i}">Retirer</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Aucun gestionnaire : tout le monde est utilisateur.</div>'}
@@ -218,6 +228,10 @@ const CFG = {
         <p class="muted small">Compte Windows de ce poste : <span class="mono">${esc(App.droits.compte || '?')}</span>. « DOMAINE\\matricule » est accepté (le domaine est retiré).</p>
         <div class="bar" style="margin-top:12px"><span class="sp"></span><button class="btn pri" id="g-save">Enregistrer les droits</button></div></div>`;
       $$('[data-retirer]', pane).forEach(b => b.onclick = () => { L.splice(+b.dataset.retirer, 1); dessiner(); });
+      const gc = $('#g-cle', pane); if (gc) gc.onclick = async () => {
+        if (!await UI.confirm('Accepter sur ce poste la clé de signature actuellement dans la base ?<br><span class="muted" style="font-size:15px">À faire seulement si un administrateur a recréé la clé (nouveau mot de passe défini après suppression de l\'ancien).</span>', { ok: 'Accepter la clé' })) return;
+        try { await api.droitsAccepterCle(); d = await api.droitsListe(); L = d.gestionnaires.map(g => Object.assign({}, g)); dessiner(); } catch (e) { UI.toast(UI.errMsg(e), 'bad'); }
+      };
       $('#g-add', pane).onclick = () => {
         const c = Droits.compte($('#g-c', pane).value);
         if (!Droits.valide(c)) return UI.toast('Compte Windows invalide (lettres, chiffres, . _ - $).', 'bad');
@@ -227,7 +241,7 @@ const CFG = {
       $('#g-save', pane).onclick = async () => {
         const motif = await UI.motif('Enregistrer les droits de modification', `${L.length} gestionnaire(s) : ${L.map(g => esc(g.compte)).join(', ') || 'aucun'}`);
         if (!motif) return;
-        try { const r = await api.droitsDefinir(L, motif); L = r.gestionnaires.map(g => Object.assign({}, g)); UI.toast('Droits enregistrés.', 'ok'); dessiner(); } catch (e) { UI.toast(UI.errMsg(e), 'bad', 6000); }
+        try { await api.droitsDefinir(L, motif); d = await api.droitsListe(); L = d.gestionnaires.map(g => Object.assign({}, g)); UI.toast('Droits enregistrés et signés.', 'ok'); dessiner(); } catch (e) { UI.toast(UI.errMsg(e), 'bad', 6000); }
       };
     };
     dessiner();

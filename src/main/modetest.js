@@ -50,7 +50,8 @@ function purgerMesures(test) {
   return nb;
 }
 function supprimerBase(fichier) {
-  for (const f of [fichier, fichier + '.tmp']) { try { fs.unlinkSync(f); } catch (e) { if (e.code !== 'ENOENT') throw e; } }
+  // la base est en lecture seule (attribut Windows) : l'attribut est levé avant l'effacement
+  for (const f of [fichier, fichier + '.tmp']) { try { fs.chmodSync(f, 0o666); fs.unlinkSync(f); } catch (e) { if (e.code !== 'ENOENT') throw e; } }
 }
 
 module.exports = { CHEMINS_VIDES, NOM_BASE, conflits, manquants, copierProduction, purgerMesures, supprimerBase, canon };

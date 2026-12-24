@@ -60,6 +60,7 @@ Release : tag `apa389-vX.Y.Z` (workflow `.github/workflows/apa-comptage.yml`). S
 | Administrateur | mode administrateur (mot de passe, bouton 🔑) | tout : Configuration, droits, suppressions de données, mode test |
 
 Les gestionnaires se nomment dans Configuration → **Droits de modification** (administrateur). Les droits sont enregistrés dans la base (partagés entre postes) et recopiés en local (`APA_Comptage_donnees\droits.json`). Le programme contrôle chaque modification selon le rôle, pas seulement l'affichage.
+La liste des gestionnaires est **signée** avec une clé protégée par le mot de passe administrateur : modifiée hors de l'application (base ou `droits.json`), elle n'est plus reconnue. `droits.json` et les bases sont en lecture seule (attribut Windows levé par l'application le temps de ses écritures).
 
 ## Mode test
 Configuration → **Mode test** (mode administrateur) : mêmes fonctions que l'application, sans toucher aux données réelles.
@@ -70,6 +71,12 @@ Configuration → **Mode test** (mode administrateur) : mêmes fonctions que l'a
 - « Revenir au mode normal » rebascule sur la base et les dossiers de production. Le mode reste actif au redémarrage tant qu'il n'est pas quitté.
 
 ## Versions
+### 1.0.5
+- Liste des gestionnaires signée (Ed25519, clé chiffrée par le mot de passe administrateur) : une liste modifiée hors de l'application n'est plus reconnue ; clé de signature retenue par chaque poste.
+- `droits.json` en lecture seule ; mot de passe et clé toujours lus dans la base de production (aussi en mode test).
+- Réinitialisation de la base de test : attribut lecture seule levé avant l'effacement (échec possible sous Windows en 1.0.3–1.0.4).
+- **Après la mise à jour** : l'administrateur ouvre le mode administrateur puis réenregistre la liste (Configuration → Droits de modification) ; d'ici là, personne n'est gestionnaire.
+
 ### 1.0.4
 - Droits de modification : rôles Utilisateur (par défaut), Gestionnaire (comptes Windows nommés par l'administrateur) et Administrateur ; écrans et modifications selon le rôle ; seul l'administrateur modifie les droits et supprime des données.
 - Onglet Configuration → Droits de modification ; droits enregistrés dans la base et recopiés en local.

@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const inv = (ch) => (...a) => ipcRenderer.invoke(ch, ...a);
 contextBridge.exposeInMainWorld('api', {
   list: inv('db:list'), get: inv('db:get'), save: inv('db:save'), saveMany: inv('db:saveMany'), remove: inv('db:remove'), historique: inv('db:historique'),
-  params: inv('param:all'), setParam: inv('param:set'), setEmailSara: inv('param:emailSara'), droitsListe: inv('droits:liste'), droitsDefinir: inv('droits:definir'),
+  params: inv('param:all'), setParam: inv('param:set'), setEmailSara: inv('param:emailSara'), droitsListe: inv('droits:liste'), droitsDefinir: inv('droits:definir'), droitsAccepterCle: inv('droits:accepterCle'),
   droits: inv('droits:get'), adminConnexion: inv('admin:connexion'), adminDeconnexion: inv('admin:deconnexion'), adminDefinir: inv('admin:definir'),
   syncNow: inv('sync:now'), netTest: inv('net:test'), status: inv('status:get'), setConfig: inv('config:set'),
   testerDossiers: inv('dossiers:tester'), openDir: inv('dialog:openDir'), openPath: inv('shell:open'), aide: inv('aide:ouvrir'),

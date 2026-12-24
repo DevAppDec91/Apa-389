@@ -15,6 +15,7 @@ const seed = require('./seed');
 const maj = require('./updater');
 const Trt = require('./traitement');
 const MT = require('./modetest');
+const Cles = require('./cles');
 const Mail = require('./mail');
 const Calc = require('../shared/calc');
 const Droits = require('../shared/droits');
@@ -158,19 +159,43 @@ const mdpHash = (mdp, sel) => crypto.pbkdf2Sync(String(mdp), 'apa-admin:' + sel,
    et recopiée en local (droits.json du dossier des données), utilisée seulement si la base n'en a pas encore.
    Seul l'administrateur l'écrit. */
 const DROITS_LOCAL = path.join(DATA_DIR, 'droits.json');
-function gestionnaires() {
-  const v = prodStore.getParam('droits', null);
-  if (v && Array.isArray(v.gestionnaires)) return v.gestionnaires;
-  try { const l = JSON.parse(fs.readFileSync(DROITS_LOCAL, 'utf8')); return Array.isArray(l.gestionnaires) ? l.gestionnaires : []; } catch (e) { return []; }
+/* La liste n'est reconnue que si elle est signée par l'administrateur (cles.js) : une liste modifiée hors de
+   l'application, dans la base ou dans droits.json, ne donne aucun droit. Le mot de passe et la clé sont ceux de la base
+   de production, y compris en mode test. */
+let adminCle = null;              // clé privée de signature, en mémoire pendant le mode administrateur seulement
+let etatDroitsVu = null;
+function lireDroitsLocal() { try { return JSON.parse(fs.readFileSync(DROITS_LOCAL, 'utf8')); } catch (e) { return null; } }
+function droitsReconnus() {
+  const adminMdp = prodStore.getParam('admin_mdp', null);
+  const pub = adminMdp && adminMdp.cle && adminMdp.cle.pub;
+  if (pub && !CONFIG.cleDroits) { CONFIG.cleDroits = Cles.empreinte(pub); saveConfig(); }   // première clé vue par ce poste
+  const droits = prodStore.getParam('droits', null) || lireDroitsLocal();
+  const r = Cles.listeReconnue({ droits, adminMdp, epingle: CONFIG.cleDroits || null });
+  if (r.etat !== etatDroitsVu) {
+    etatDroitsVu = r.etat;
+    if (r.etat === 'non-signee' && r.brute.length) log('ATTENTION : liste des gestionnaires non signée ou modifiée hors de l\'application — aucun gestionnaire reconnu tant qu\'un administrateur ne l\'a pas vérifiée et enregistrée.');
+    if (r.etat === 'cle-inconnue') log('ATTENTION : la clé de signature des droits de la base diffère de celle connue de ce poste — aucun gestionnaire reconnu (à vérifier par un administrateur).');
+  }
+  return r;
 }
+const gestionnaires = () => droitsReconnus().liste;
+/* copie locale, protégée en lecture seule (attribut levé le temps de l'écriture) */
 function copieLocaleDroits() {
   const v = prodStore.getParam('droits', null);
   if (!v || !Array.isArray(v.gestionnaires)) return;
-  const txt = JSON.stringify({ gestionnaires: v.gestionnaires, copie_le: new Date().toISOString(), note: 'Copie locale : la référence est la base de données. Modification : administrateur, dans l\'application.' }, null, 2);
-  try { const old = fs.existsSync(DROITS_LOCAL) ? JSON.parse(fs.readFileSync(DROITS_LOCAL, 'utf8')) : null; if (!old || JSON.stringify(old.gestionnaires) !== JSON.stringify(v.gestionnaires)) fs.writeFileSync(DROITS_LOCAL, txt); } catch (e) { log('Copie locale des droits impossible : ' + e.message); }
+  const contenu = { gestionnaires: v.gestionnaires, signature: v.signature || null, cle: v.cle || null, copie_le: new Date().toISOString(),
+    note: 'Copie locale, en lecture seule. La référence est la base de données ; seule une liste signée par l\'administrateur est reconnue.' };
+  try {
+    const old = lireDroitsLocal();
+    if (!old || JSON.stringify(old.gestionnaires) !== JSON.stringify(v.gestionnaires) || old.signature !== contenu.signature) {
+      if (fs.existsSync(DROITS_LOCAL)) fs.chmodSync(DROITS_LOCAL, 0o666);
+      fs.writeFileSync(DROITS_LOCAL, JSON.stringify(contenu, null, 2));
+    }
+    fs.chmodSync(DROITS_LOCAL, 0o444);
+  } catch (e) { log('Copie locale des droits impossible : ' + e.message); }
 }
 const roleActuel = () => Droits.role(COMPTE, gestionnaires(), adminActif());
-function identite() { const role = roleActuel(); return { compte: COMPTE, role, libelle: Droits.LIBELLE[role], admin: adminActif(), adminJusqua, adminDefini: !!store.getParam('admin_mdp', null), poste: CONFIG.deviceName }; }
+function identite() { const role = roleActuel(); return { compte: COMPTE, role, libelle: Droits.LIBELLE[role], admin: adminActif(), adminJusqua, adminDefini: !!prodStore.getParam('admin_mdp', null), poste: CONFIG.deviceName }; }
 function exiger(action, quoi) {
   const role = roleActuel();
   if (Droits.peut(role, action)) { if (role === 'administrateur') adminJusqua = Date.now() + ADMIN_DUREE; return; }
@@ -185,22 +210,38 @@ function exigerAdmin(quoi) {
 }
 let notifDroits = '';
 function envoyerDroits() { const d = identite(); const k = JSON.stringify(d); if (k !== notifDroits) { notifDroits = k; send('droits', d); } }
-setInterval(() => { if (adminJusqua && !adminActif()) { adminJusqua = 0; log('Mode administrateur terminé (inactivité).'); } envoyerDroits(); }, 15000);
+setInterval(() => { if (adminJusqua && !adminActif()) { adminJusqua = 0; adminCle = null; log('Mode administrateur terminé (inactivité).'); } envoyerDroits(); }, 15000);
 h('droits:get', () => identite());
 h('admin:connexion', (mdp) => {
   if (Date.now() < adminBloqueJusqua) throw new Error('Trop d\'essais : réessayez dans quelques secondes.');
-  const enr = store.getParam('admin_mdp', null);
+  const enr = prodStore.getParam('admin_mdp', null);
   if (!enr) throw new Error('Aucun mot de passe administrateur n\'est encore défini.');
   const ok = crypto.timingSafeEqual(Buffer.from(enr.hash, 'hex'), Buffer.from(mdpHash(mdp || '', enr.sel), 'hex'));
   if (!ok) { if (++adminEchecs >= 5) { adminBloqueJusqua = Date.now() + 30000; adminEchecs = 0; } log(`Mot de passe administrateur erroné (compte ${COMPTE}).`); return false; }
-  adminEchecs = 0; adminJusqua = Date.now() + ADMIN_DUREE; log(`Mode administrateur ouvert (compte ${COMPTE}).`); envoyerDroits(); return true;
+  adminEchecs = 0; adminJusqua = Date.now() + ADMIN_DUREE; log(`Mode administrateur ouvert (compte ${COMPTE}).`);
+  // clé de signature des droits : ouverte avec le mot de passe ; créée si le mot de passe date d'avant la version 1.0.5
+  try {
+    if (enr.cle) adminCle = Cles.ouvrirCle(enr.cle, mdp);
+    else {
+      const cle = Cles.creerCle(mdp); adminCle = Cles.ouvrirCle(cle, mdp);
+      prodStore.save('params', { id: 'admin_mdp', valeur: Object.assign({}, enr, { cle }) }, { motif: 'clé de signature des droits créée' });
+      CONFIG.cleDroits = Cles.empreinte(cle.pub); saveConfig();
+      log('Clé de signature des droits créée : la liste des gestionnaires est à réenregistrer (Configuration → Droits de modification).');
+    }
+  } catch (e) { adminCle = null; log('Clé de signature des droits illisible : ' + e.message); }
+  envoyerDroits(); return true;
 });
-h('admin:deconnexion', () => { adminJusqua = 0; log('Mode administrateur fermé.'); envoyerDroits(); return true; });
+h('admin:deconnexion', () => { adminJusqua = 0; adminCle = null; log('Mode administrateur fermé.'); envoyerDroits(); return true; });
 h('admin:definir', (mdp) => {
-  if (store.getParam('admin_mdp', null)) exigerAdmin('changer le mot de passe administrateur');
+  const ancien = prodStore.getParam('admin_mdp', null);
+  if (ancien) exigerAdmin('changer le mot de passe administrateur');
   if (String(mdp || '').length < 8) throw new Error('le mot de passe doit comporter au moins 8 caractères');
   const sel = crypto.randomBytes(16).toString('hex');
-  store.save('params', { id: 'admin_mdp', valeur: { sel, hash: mdpHash(mdp, sel) } }, { motif: 'mot de passe administrateur défini' });
+  // même clé de signature, rechiffrée avec le nouveau mot de passe (les droits signés restent valables) ; sinon nouvelle clé
+  let cle;
+  if (ancien && ancien.cle && adminCle) cle = { pub: ancien.cle.pub, priv: Cles.chiffrer(adminCle, mdp) };
+  else { cle = Cles.creerCle(mdp); adminCle = Cles.ouvrirCle(cle, mdp); if (!ancien || !ancien.cle) { CONFIG.cleDroits = Cles.empreinte(cle.pub); saveConfig(); } }
+  prodStore.save('params', { id: 'admin_mdp', valeur: { sel, hash: mdpHash(mdp, sel), cle } }, { motif: 'mot de passe administrateur défini' });
   adminJusqua = Date.now() + ADMIN_DUREE; log(`Mot de passe administrateur défini (compte ${COMPTE}).`); envoyerDroits(); return true;
 });
 
@@ -234,15 +275,30 @@ h('param:emailSara', (email, motif) => {
   return store.save('params', { id: 'traitement', valeur: T }, { motif: motif || 'adresse SARA' });
 });
 /* droits de modification : liste des gestionnaires (administrateur) */
-h('droits:liste', () => { exiger('droits:modifier', 'consulter les droits'); return { gestionnaires: gestionnaires(), local: DROITS_LOCAL, enBase: !!prodStore.getParam('droits', null) }; });
+h('droits:liste', () => {
+  exiger('droits:modifier', 'consulter les droits');
+  const r = droitsReconnus();
+  return { gestionnaires: r.etat === 'signee' ? r.liste : r.brute, etat: r.etat, signable: !!adminCle, local: DROITS_LOCAL, enBase: !!prodStore.getParam('droits', null) };
+});
+h('droits:accepterCle', () => {
+  exiger('droits:modifier', 'accepter la clé de signature');
+  const adminMdp = prodStore.getParam('admin_mdp', null);
+  if (!adminMdp || !adminMdp.cle) throw new Error('aucune clé de signature dans la base');
+  CONFIG.cleDroits = Cles.empreinte(adminMdp.cle.pub); saveConfig(); etatDroitsVu = null;
+  log(`Clé de signature des droits acceptée sur ce poste par ${COMPTE} (${CONFIG.cleDroits}).`);
+  notifDroits = ''; envoyerDroits();
+  return true;
+});
 h('droits:definir', (liste, motif) => {
   exiger('droits:modifier', 'modifier les droits');
-  const avant = new Map(gestionnaires().map(g => [Droits.compte(g.compte), g]));
+  if (!adminCle) throw new Error('clé de signature indisponible : fermez puis rouvrez le mode administrateur (bouton 🔑) pour enregistrer les droits');
+  const avant = new Map(droitsReconnus().brute.map(g => [Droits.compte(g.compte), g]));
   const n = Droits.nettoyer(liste);
   if (n.erreurs.length) throw new Error(n.erreurs.join(' ; '));
   const maintenant = new Date().toISOString();
   const L = n.liste.map(g => { const a = avant.get(g.compte); return Object.assign(g, { ajoute_le: a ? a.ajoute_le : maintenant, par: a ? a.par : COMPTE }); });
-  prodStore.save('params', { id: 'droits', valeur: { gestionnaires: L } }, { motif: motif || 'droits de modification' });
+  const adminMdp = prodStore.getParam('admin_mdp', null);
+  prodStore.save('params', { id: 'droits', valeur: { gestionnaires: L, signature: Cles.signer(L, adminCle), cle: Cles.empreinte(adminMdp && adminMdp.cle && adminMdp.cle.pub) } }, { motif: motif || 'droits de modification' });
   copieLocaleDroits();
   log(`Droits modifiés par ${COMPTE} : gestionnaires = ${L.map(g => g.compte).join(', ') || '(aucun)'}.`);
   notifDroits = ''; envoyerDroits();

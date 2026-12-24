@@ -149,7 +149,9 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); console.log('  
   await win.click('#g-save'); await win.fill('.modal #mt-x', 'nomination pour le test'); await win.click('.modal .btn.pri'); await win.waitForTimeout(500);
   await shot('18_droits');
   ok(/mcurie/.test(await win.textContent('#pane')) && /Marie Curie/.test(await win.textContent('#pane')), 'droits : gestionnaire nommé (domaine retiré)');
-  ok(JSON.parse(fs.readFileSync(path.join(DATA, 'droits.json'), 'utf8')).gestionnaires[0].compte === 'mcurie', 'droits : copie locale écrite');
+  const dj = JSON.parse(fs.readFileSync(path.join(DATA, 'droits.json'), 'utf8'));
+  ok(dj.gestionnaires[0].compte === 'mcurie' && dj.signature && (fs.statSync(path.join(DATA, 'droits.json')).mode & 0o222) === 0, 'droits : copie locale signée, en lecture seule');
+  ok(/Liste signée par l'administrateur/.test(await win.textContent('#pane')), 'droits : liste signée reconnue');
   // sortie du mode administrateur : rôle gestionnaire
   await win.click('#b-admin'); await win.click('.modal .btn.pri');
   await win.waitForFunction(() => /🛠/.test(document.querySelector('#b-ident').textContent));

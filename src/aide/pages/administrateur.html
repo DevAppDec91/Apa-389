@@ -14,7 +14,13 @@
 <ol><li>Ouvrir le mode administrateur, puis Configuration &gt; <b>Droits de modification</b>.</li>
 <li>Saisir le <b>compte Windows</b> (matricule) et, si voulu, le nom ; <span class="b">Ajouter</span>. « DOMAINE\matricule » est accepté.</li>
 <li><span class="b">Enregistrer les droits</span> (motif demandé). <span class="b">Retirer</span> enlève un gestionnaire.</li></ol>
-<p>Les droits sont enregistrés dans la base (partagés par tous les postes) et recopiés sur chaque poste (<code>droits.json</code> du dossier des données). Seul l'administrateur peut les modifier.</p>
+<p>Les droits sont enregistrés dans la base (partagés par tous les postes) et recopiés sur chaque poste, en lecture seule (<code>droits.json</code> du dossier des données). Seul l'administrateur peut les modifier.</p>
+<h2>Liste signée</h2>
+<p>La liste des gestionnaires est <b>signée</b> avec une clé protégée par le mot de passe administrateur. Une liste modifiée hors de l'application (dans la base ou dans <code>droits.json</code>) n'est plus reconnue : personne n'est alors gestionnaire, et l'onglet Droits de modification l'indique.</p>
+<ul><li><b>Liste non signée</b> (par exemple après la mise à jour vers 1.0.5, ou après une modification hors de l'application) : vérifier la liste affichée puis <span class="b">Enregistrer les droits</span>.</li>
+<li><b>Clé de signature inconnue de ce poste</b> : si un administrateur a recréé le mot de passe après suppression de l'ancien, <span class="b">Accepter la clé de la base</span> ; sinon, la base a pu être modifiée hors de l'application.</li>
+<li>Pour enregistrer les droits, la clé doit avoir été ouverte avec le mot de passe dans la session : si un message le demande, fermer puis rouvrir le mode administrateur.</li></ul>
+<div class="note">Les fichiers de base et la copie des droits portent l'attribut Windows « lecture seule », que l'application lève seulement le temps de son propre enregistrement. Une protection complète contre une personne qui modifierait volontairement les fichiers passe par les droits du partage réseau.</div>
 <h2>Mode administrateur</h2>
 <ul><li>Bouton <span class="b">🔑</span> en haut à droite, puis mot de passe.</li>
 <li>Le mode se ferme après 30 minutes sans modification, ou par un nouveau clic sur <span class="b">🔑</span>.</li>

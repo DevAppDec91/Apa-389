@@ -1,7 +1,7 @@
 {
   "name": "apa-comptage",
   "productName": "APA Comptage",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Traitement des comptages APA du LB5500 : activités α/β, rapports PDF, fichiers SARA, envoi aux installations (remplace APA-V3.xlsm)",
   "main": "src/main/main.js",
   "author": {
@@ -11,7 +11,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "test": "node test/test_calc.js && node test/test_traitement.js && node test/test_base.js && node test/test_modetest.js && node test/test_droits.js && node test/test_maj.js && node test/test_aide.js",
+    "test": "node test/test_calc.js && node test/test_traitement.js && node test/test_base.js && node test/test_modetest.js && node test/test_droits.js && node test/test_cles.js && node test/test_maj.js && node test/test_aide.js",
     "test:ui": "xvfb-run -a -s \"-screen 0 1600x1000x24\" node test/ui_smoke.js",
     "lint": "eslint .",
     "build:win": "electron-builder --win dir --x64 --publish never",
