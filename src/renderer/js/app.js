@@ -9,7 +9,7 @@ const App = {
   pageAide() {
     const c = this.cur || { name: 'home', params: {} }, t = (c.params || {}).tab;
     if (c.name === 'referentiel') return t === 'import' ? 'adresses' : 'referentiel';
-    if (c.name === 'config') return { maj: 'maj', base: 'synchro', admin: 'administrateur', test: 'modetest', fichier: 'format', histo: 'tracabilite', traitement: 'mails' }[t] || 'configuration';
+    if (c.name === 'config') return { maj: 'maj', base: 'synchro', admin: 'administrateur', droits: 'administrateur', test: 'modetest', fichier: 'format', histo: 'tracabilite', traitement: 'mails' }[t] || 'configuration';
     return { home: 'accueil', traitement: 'traitement', historique: 'historique', etalonnage: 'etalonnage' }[c.name] || 'index';
   },
   async aide(page) {
@@ -22,6 +22,11 @@ const App = {
       buttons: [{ label: 'Sommaire', onClick: () => { m.el.querySelector('iframe').src = 'app://aide/index.html'; return false; } }, '|', { label: 'Fermer', cls: 'pri' }] });
   },
   get admin() { return !!this.droits.admin; },
+  get role() { return this.droits.role || 'utilisateur'; },
+  get gest() { return Droits.atteint(this.role, 'gestionnaire'); },
+  peut(action) { return Droits.peut(this.role, action); },
+  /* écran accessible au rôle actuel ? (onglet de Configuration compris) */
+  accessible(name, params = {}) { return Droits.ecran(this.role, name, name === 'config' ? (params.tab || (this.admin ? 'dossiers' : 'maj')) : undefined); },
 
   async start() {
     const s = await api.status();
@@ -36,7 +41,11 @@ const App = {
     document.addEventListener('keydown', e => { if (e.key === 'F1') { e.preventDefault(); this.aide(); } });
     $('#st-db').onclick = () => this.go('config', { tab: 'base' });
     $('#b-ident').onclick = () => UI.info('Compte et droits', `<p>Compte Windows : <b>${esc(this.droits.compte || '?')}</b><br>Poste : <b>${esc(this.droits.poste || '')}</b></p>
-      <p>Le traitement des comptages et la consultation sont ouverts à tous. Le référentiel, l'étalonnage et les réglages ne se modifient qu'en <b>mode administrateur</b> (bouton 🔑), mot de passe commun à tous les postes.</p>`);
+      <p>Rôle : <b>${esc(this.droits.libelle || 'Utilisateur')}</b></p>
+      <table class="t"><thead><tr><th>Rôle</th><th>Accès</th></tr></thead><tbody>
+      <tr><td>Utilisateur (tout le monde)</td><td>Traiter les comptages, Historique des mesures</td></tr>
+      <tr><td>Gestionnaire (nommé par l'administrateur)</td><td>+ APA et destinataires, Étalonnage LB5500, Mise à jour (ajouts et modifications, pas de suppression)</td></tr>
+      <tr><td>Administrateur (mot de passe, bouton 🔑)</td><td>Tout : configuration, droits de modification, suppressions, mode test</td></tr></tbody></table>`);
     $('#b-admin').onclick = () => this.basculerAdmin();
     api.on('droits', d => this.majDroits(d));
     api.on('trt-progress', p => { if (this._pg) this._pg(p); });
@@ -50,14 +59,20 @@ const App = {
     api.pret();
   },
 
-  majDroits(d) {
-    const avant = this.droits.admin;
+  majDroits(d, force) {
+    const avant = force ? null : this.droits.admin;
     this.droits = d;
-    $('#b-ident').textContent = (d.admin ? '🔑 ' : '👤 ') + (d.compte || '?');
+    $('#b-ident').textContent = (d.admin ? '🔑 ' : d.role === 'gestionnaire' ? '🛠 ' : '👤 ') + (d.compte || '?');
+    $('#b-ident').title = `${d.compte || '?'} · ${d.libelle || 'Utilisateur'}`;
     $('#b-ident').className = 'op-sel' + (d.admin ? ' admin' : '');
     $('#b-admin').classList.toggle('on', !!d.admin);
     $('#b-admin').title = d.admin ? 'Quitter le mode administrateur' : 'Mode administrateur';
-    if (this.cur && avant !== d.admin && !this.modalOpen) this.render();
+    const roleAvant = force ? null : this._role; this._role = d.role;
+    if (this.cur && (avant !== d.admin || roleAvant !== d.role) && this.modalOpen) this.aRedessiner = true;   // redessiné à la fermeture de la fenêtre
+    else if (this.cur && (avant !== d.admin || roleAvant !== d.role)) {
+      if (!this.accessible(this.cur.name, this.cur.params)) { this.stack = []; this.cur = { name: 'home', params: {} }; }
+      this.render();
+    }
   },
   async basculerAdmin() {
     const d = this.droits;
@@ -85,14 +100,20 @@ const App = {
       } }] });
   },
   /* bandeau des écrans modifiables seulement en mode administrateur */
+  bandeauGest() { return this.gest ? (this.admin ? '' : '<ul class="alerts"><li>Rôle <b>gestionnaire</b> : ajouts et modifications possibles ; les suppressions demandent le mode administrateur (bouton 🔑).</li></ul>') : '<ul class="alerts"><li>Consultation seule.</li></ul>'; },
   bandeauAdmin() { return this.admin ? '' : '<ul class="alerts"><li>Consultation : les modifications demandent le <b>mode administrateur</b> (bouton 🔑 en haut à droite).</li></ul>'; },
 
   /* ---------- navigation ---------- */
-  go(name, params = {}) { if (this.cur) this.stack.push(this.cur); this.cur = { name, params }; this.render(); },
+  go(name, params = {}) {
+    if (name === 'config' && !params.tab && !this.admin) params = Object.assign({}, params, { tab: 'maj' });
+    if (!this.accessible(name, params)) { UI.toast(`Accès réservé ${Droits.atteint('gestionnaire', Droits.ECRANS[name] || 'administrateur') ? 'aux gestionnaires' : 'à l\'administrateur'}.`, 'bad'); return; }
+    if (this.cur) this.stack.push(this.cur); this.cur = { name, params }; this.render();
+  },
   back() { if (this.occupe) return; this.cur = this.stack.pop() || { name: 'home', params: {} }; this.render(); },
   home() { if (this.occupe) return; this.stack = []; this.cur = { name: 'home', params: {} }; this.render(); },
   setParams(p) { if (this.cur) Object.assign(this.cur.params, p); },
   async render() {
+    if (!this.accessible(this.cur.name, this.cur.params)) { this.stack = []; this.cur = { name: 'home', params: {} }; }
     const r = this.routes[this.cur.name]; const v = $('#view');
     v.onclick = null; v.oninput = null; v.onchange = null; v.scrollTop = 0;   // aucun gestionnaire d'un écran précédent
     const title = typeof r.title === 'function' ? r.title(this.cur.params) : r.title;

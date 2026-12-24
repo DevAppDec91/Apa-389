@@ -26,7 +26,7 @@ const UI = {
     const bg = document.createElement('div'); bg.className = 'modal-bg';
     bg.innerHTML = `<div class="modal ${wide ? 'wide' : ''}"><div class="mh"><b>${esc(title)}</b><button class="btn sm" data-x>Fermer ✕</button></div><div class="mb">${body}</div><div class="mf"></div></div>`;
     const mf = $('.mf', bg);
-    const api = { el: bg, body: $('.mb', bg), close() { bg.remove(); App.modalOpen--; if (onClose) onClose(); } };
+    const api = { el: bg, body: $('.mb', bg), close() { bg.remove(); App.modalOpen--; if (onClose) onClose(); if (!App.modalOpen && App.aRedessiner) { App.aRedessiner = false; App.majDroits(App.droits, true); } } };
     buttons.forEach(b => {
       if (b === '|') { const s = document.createElement('span'); s.className = 'sp'; mf.appendChild(s); return; }
       const e = document.createElement('button'); e.className = 'btn ' + (b.cls || ''); e.textContent = b.label;

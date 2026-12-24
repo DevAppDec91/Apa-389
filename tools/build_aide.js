@@ -18,7 +18,7 @@ const SOMMAIRE = [
   ['', 'Traitement des comptages', [['traitement', 'Traiter les comptages'], ['dates', 'Dates et semaines'], ['calcul', 'Calcul des activités'], ['sorties', 'Rapports, SARA et archives'], ['mails', 'Envoi des rapports']]],
   ['historique', 'Historique des mesures'],
   ['', 'Référentiel', [['referentiel', 'APA et destinataires'], ['adresses', 'Import des adresses (Excel)'], ['etalonnage', 'Étalonnage LB5500']]],
-  ['', 'Système', [['configuration', 'Configuration'], ['format', 'Format du fichier du LB5500'], ['synchro', 'Base de données et synchronisation'], ['administrateur', 'Mode administrateur'], ['modetest', 'Mode test'], ['maj', "Mise à jour de l'application"], ['tracabilite', 'Traçabilité']]],
+  ['', 'Système', [['configuration', 'Configuration'], ['format', 'Format du fichier du LB5500'], ['synchro', 'Base de données et synchronisation'], ['administrateur', 'Droits et mode administrateur'], ['modetest', 'Mode test'], ['maj', "Mise à jour de l'application"], ['tracabilite', 'Traçabilité']]],
   ['depannage', 'Questions fréquentes et dépannage']
 ];
 

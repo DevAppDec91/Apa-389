@@ -17,6 +17,7 @@ const Trt = require('./traitement');
 const MT = require('./modetest');
 const Mail = require('./mail');
 const Calc = require('../shared/calc');
+const Droits = require('../shared/droits');
 const Rapport = require('../shared/rapport');
 
 const ROOT = path.join(__dirname, '..');           // src/
@@ -92,12 +93,12 @@ const COMPTE = String(process.env.APA_UTILISATEUR || (() => { try { return os.us
 let adminJusqua = 0, adminEchecs = 0, adminBloqueJusqua = 0;
 const ADMIN_DUREE = 30 * 60 * 1000;
 const adminActif = () => Date.now() < adminJusqua;
-const auteur = () => (COMPTE || '?') + (adminActif() ? ' (administrateur)' : '');
+const auteur = () => (COMPTE || '?') + (adminActif() ? ' (administrateur)' : roleActuel() === 'gestionnaire' ? ' (gestionnaire)' : '');
 function creerStore(localPath, netPath) {
   const st = new Store({
     localPath, deviceId: CONFIG.deviceId, netPath,
     onStatus: s => { if (store === st) send('status', { db: s }); },   // seule la base active met à jour l'écran
-    onData: () => { if (store === st) send('data-changed', {}); },
+    onData: () => { if (st === prodStore) { copieLocaleDroits(); envoyerDroits(); } if (store === st) send('data-changed', {}); },   // droits reçus d'un autre poste : appliqués aussitôt
     log, auteur
   });
   return st;
@@ -152,7 +153,31 @@ function h(ch, fn) { ipcMain.handle(ch, async (e, ...a) => { try { return await 
 /* ---------- Mode administrateur (mot de passe partagé par la base, haché) ----------
    Le classeur APA-V3 contenait le mot de passe en clair dans la macro. Ici il est dérivé (PBKDF2, sel aléatoire). */
 const mdpHash = (mdp, sel) => crypto.pbkdf2Sync(String(mdp), 'apa-admin:' + sel, 200000, 32, 'sha256').toString('hex');
-function identite() { return { compte: COMPTE, admin: adminActif(), adminJusqua, adminDefini: !!store.getParam('admin_mdp', null), poste: CONFIG.deviceName }; }
+/* ---------- Rôles : utilisateur (par défaut), gestionnaire (nommé par l'administrateur), administrateur ----------
+   La liste des gestionnaires est dans la base de production (paramètre « droits », synchronisé entre postes)
+   et recopiée en local (droits.json du dossier des données), utilisée seulement si la base n'en a pas encore.
+   Seul l'administrateur l'écrit. */
+const DROITS_LOCAL = path.join(DATA_DIR, 'droits.json');
+function gestionnaires() {
+  const v = prodStore.getParam('droits', null);
+  if (v && Array.isArray(v.gestionnaires)) return v.gestionnaires;
+  try { const l = JSON.parse(fs.readFileSync(DROITS_LOCAL, 'utf8')); return Array.isArray(l.gestionnaires) ? l.gestionnaires : []; } catch (e) { return []; }
+}
+function copieLocaleDroits() {
+  const v = prodStore.getParam('droits', null);
+  if (!v || !Array.isArray(v.gestionnaires)) return;
+  const txt = JSON.stringify({ gestionnaires: v.gestionnaires, copie_le: new Date().toISOString(), note: 'Copie locale : la référence est la base de données. Modification : administrateur, dans l\'application.' }, null, 2);
+  try { const old = fs.existsSync(DROITS_LOCAL) ? JSON.parse(fs.readFileSync(DROITS_LOCAL, 'utf8')) : null; if (!old || JSON.stringify(old.gestionnaires) !== JSON.stringify(v.gestionnaires)) fs.writeFileSync(DROITS_LOCAL, txt); } catch (e) { log('Copie locale des droits impossible : ' + e.message); }
+}
+const roleActuel = () => Droits.role(COMPTE, gestionnaires(), adminActif());
+function identite() { const role = roleActuel(); return { compte: COMPTE, role, libelle: Droits.LIBELLE[role], admin: adminActif(), adminJusqua, adminDefini: !!store.getParam('admin_mdp', null), poste: CONFIG.deviceName }; }
+function exiger(action, quoi) {
+  const role = roleActuel();
+  if (Droits.peut(role, action)) { if (role === 'administrateur') adminJusqua = Date.now() + ADMIN_DUREE; return; }
+  const min = Droits.ACTIONS[action] || 'administrateur';
+  log(`Action refusée (${quoi}) : rôle ${Droits.LIBELLE[min].toLowerCase()} requis — compte ${COMPTE} (${Droits.LIBELLE[role].toLowerCase()}).`);
+  throw new Error(min === 'gestionnaire' ? `Rôle gestionnaire requis pour ${quoi} (à demander à l'administrateur).` : `Mode administrateur requis pour ${quoi} (bouton 🔑 en haut à droite).`);
+}
 function exigerAdmin(quoi) {
   if (adminActif()) { adminJusqua = Date.now() + ADMIN_DUREE; return; }
   log(`Action refusée (${quoi}) : mode administrateur requis — compte ${COMPTE}.`);
@@ -186,9 +211,9 @@ const PARAMS = ['etalonnage', 'sd', 'chemins', 'csv', 'traitement', 'rapport'];
 function lisible(t) { if (!LISIBLES.has(t)) throw new Error('table non accessible : ' + t); }
 h('db:list', (t, o) => { lisible(t); return store.list(t, o); });
 h('db:get', (t, id) => { lisible(t); return store.get(t, id); });
-h('db:save', (t, o, ctx) => { if (!MODIFIABLES.has(t)) throw new Error('table non modifiable : ' + t); exigerAdmin('modifier le référentiel'); return store.save(t, o, ctx); });
-h('db:saveMany', (t, l, ctx) => { if (!MODIFIABLES.has(t)) throw new Error('table non modifiable : ' + t); exigerAdmin('modifier le référentiel'); return store.saveMany(t, l || [], ctx); });
-h('db:remove', (t, id, ctx) => { if (!MODIFIABLES.has(t)) throw new Error('table non modifiable : ' + t); exigerAdmin('modifier le référentiel'); return store.remove(t, id, ctx); });
+h('db:save', (t, o, ctx) => { if (!MODIFIABLES.has(t)) throw new Error('table non modifiable : ' + t); exiger('referentiel:modifier', 'modifier le référentiel'); return store.save(t, o, ctx); });
+h('db:saveMany', (t, l, ctx) => { if (!MODIFIABLES.has(t)) throw new Error('table non modifiable : ' + t); exiger('referentiel:modifier', 'modifier le référentiel'); return store.saveMany(t, l || [], ctx); });
+h('db:remove', (t, id, ctx) => { if (!MODIFIABLES.has(t)) throw new Error('table non modifiable : ' + t); exiger('referentiel:supprimer', 'supprimer des données de la base'); return store.remove(t, id, ctx); });
 h('db:historique', (o) => store.historique(o).filter(x => !(x.table_nom === 'params' && x.ligne_id === 'admin_mdp')));   // jamais le hachage du mot de passe
 function params() {
   const D = Calc.DEFAUTS, P = {};
@@ -198,8 +223,30 @@ function params() {
 h('param:all', () => params());
 h('param:set', (k, v, motif) => {
   if (!PARAMS.includes(k)) throw new Error('paramètre inconnu : ' + k);
-  exigerAdmin('modifier les réglages');
+  if (k === 'etalonnage' || k === 'sd') exiger('etalonnage:modifier', 'modifier l\'étalonnage'); else exiger('reglages:modifier', 'modifier les réglages');
   return store.save('params', { id: k, valeur: v }, { motif: motif || null });
+});
+/* adresse SARA seule (import Excel des adresses) : ouverte aux gestionnaires */
+h('param:emailSara', (email, motif) => {
+  exiger('adresse-sara:modifier', 'changer l\'adresse SARA');
+  if (!Calc.emailValide(email)) throw new Error('adresse SARA invalide');
+  const T = Object.assign({}, Calc.DEFAUTS.traitement, store.getParam('traitement', {}) || {}, { emailSara: String(email).trim() });
+  return store.save('params', { id: 'traitement', valeur: T }, { motif: motif || 'adresse SARA' });
+});
+/* droits de modification : liste des gestionnaires (administrateur) */
+h('droits:liste', () => { exiger('droits:modifier', 'consulter les droits'); return { gestionnaires: gestionnaires(), local: DROITS_LOCAL, enBase: !!prodStore.getParam('droits', null) }; });
+h('droits:definir', (liste, motif) => {
+  exiger('droits:modifier', 'modifier les droits');
+  const avant = new Map(gestionnaires().map(g => [Droits.compte(g.compte), g]));
+  const n = Droits.nettoyer(liste);
+  if (n.erreurs.length) throw new Error(n.erreurs.join(' ; '));
+  const maintenant = new Date().toISOString();
+  const L = n.liste.map(g => { const a = avant.get(g.compte); return Object.assign(g, { ajoute_le: a ? a.ajoute_le : maintenant, par: a ? a.par : COMPTE }); });
+  prodStore.save('params', { id: 'droits', valeur: { gestionnaires: L } }, { motif: motif || 'droits de modification' });
+  copieLocaleDroits();
+  log(`Droits modifiés par ${COMPTE} : gestionnaires = ${L.map(g => g.compte).join(', ') || '(aucun)'}.`);
+  notifDroits = ''; envoyerDroits();
+  return { gestionnaires: L };
 });
 h('sync:now', () => modeTest() ? { ok: false, msg: 'Mode test : la base de test est locale à ce poste, elle n\'est pas synchronisée.' } : store.status.reachable || CONFIG.netDbPath ? store.sync('manuelle') : { ok: false, msg: 'Aucun emplacement réseau configuré.' });
 h('status:get', () => ({ db: store.status, modeTest: modeTest(), config: CONFIG, dataDir: DATA_DIR, version: app.getVersion(), log: LOG.slice(-150) }));
@@ -515,7 +562,7 @@ async function majCheck() {
 h('maj:etat', () => majInfoBase());
 h('maj:check', () => majCheck());
 h('maj:telecharger', async () => {
-  exigerAdmin('mettre à jour l\'application');
+  exiger('maj:installer', 'mettre à jour l\'application');
   const info = majDispo;
   if (!info) throw new Error("rechercher d'abord une mise à jour");
   await fsp.mkdir(MAJ_DIR, { recursive: true });
@@ -529,7 +576,7 @@ h('maj:telecharger', async () => {
   return Object.assign({ sha: !!sha }, r);
 });
 h('maj:fichier', async () => {
-  exigerAdmin('mettre à jour l\'application');
+  exiger('maj:installer', 'mettre à jour l\'application');
   const d = await dialog.showOpenDialog(win, { title: 'Zip de mise à jour APA Comptage', properties: ['openFile'], filters: [{ name: 'Zip', extensions: ['zip'] }] });
   if (d.canceled) return null;
   const f = d.filePaths[0];
@@ -551,13 +598,13 @@ function lancerScript(opts) {
   return { ok: true };
 }
 h('maj:installer', () => {
-  exigerAdmin('mettre à jour l\'application');
+  exiger('maj:installer', 'mettre à jour l\'application');
   if (!majPrete || !fs.existsSync(majPrete.file)) return { ok: false, msg: "Aucune mise à jour prête : la télécharger d'abord." };
   log(`Installation de la version ${majPrete.version} (redémarrage).`);
   return lancerScript({ newAsar: majPrete.file });
 });
 h('maj:retour', () => {
-  exigerAdmin('revenir à la version précédente');
+  exiger('maj:installer', 'revenir à la version précédente');
   if (!fs.existsSync(path.join(process.resourcesPath, 'app.asar.bak'))) return { ok: false, msg: 'Aucune version précédente conservée.' };
   log('Retour à la version précédente (redémarrage).');
   return lancerScript({ restore: true });
@@ -575,6 +622,7 @@ if (process.platform === 'win32') app.setAppUserModelId('fr.spre.apa');
 app.whenReady().then(async () => {
   registerProtocol();
   await prodStore.open(s => seed.run(s, ROOT));
+  copieLocaleDroits();
   if (CONFIG.modeTest) { testStore = await ouvrirTest(null); store = testStore; log('MODE TEST actif : base ' + FICHIER_TEST); }
   log(`Démarrage APA Comptage ${app.getVersion()} · poste ${CONFIG.deviceName} (${CONFIG.deviceId}) · compte ${COMPTE} · données : ${DATA_DIR}`);
   createWindow();

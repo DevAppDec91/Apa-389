@@ -1,12 +1,13 @@
 /* Configuration : dossiers, traitement (semaines, mails), format du fichier LB5500, rapport, base, mise à jour, poste, administrateur, historique */
 'use strict';
 const ONGLETS_CFG = [['dossiers', 'Dossiers'], ['traitement', 'Traitement et mails'], ['fichier', 'Fichier du LB5500'], ['rapport', 'Rapport'], ['base', 'Base de données'],
-  ['maj', 'Mise à jour'], ['poste', 'Poste et journal'], ['admin', 'Administrateur'], ['test', 'Mode test'], ['histo', 'Historique']];
+  ['maj', 'Mise à jour'], ['poste', 'Poste et journal'], ['admin', 'Administrateur'], ['droits', 'Droits de modification'], ['test', 'Mode test'], ['histo', 'Historique']];
 App.route('config', {
   title: 'Configuration',
   async render(v, p) {
-    const tab = ONGLETS_CFG.some(([k]) => k === p.tab) ? p.tab : 'dossiers';
-    v.innerHTML = `<div class="wrap">${App.bandeauAdmin()}<div class="tabs">${ONGLETS_CFG.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div id="pane"></div></div>`;
+    const onglets = ONGLETS_CFG.filter(([k]) => App.accessible('config', { tab: k }));   // gestionnaire : Mise à jour seulement
+    const tab = onglets.some(([k]) => k === p.tab) ? p.tab : onglets[0][0];
+    v.innerHTML = `<div class="wrap">${tab === 'maj' && App.gest ? '' : App.bandeauAdmin()}<div class="tabs">${onglets.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div id="pane"></div></div>`;
     $$('.tabs button', v).forEach(b => b.onclick = () => { App.setParams({ tab: b.dataset.t }); App.render(); });
     App._cfgPaint = null; App._majProgress = null;
     const [P, s] = await Promise.all([api.params(), api.status()]);
@@ -136,7 +137,7 @@ const CFG = {
       <div class="fld wide" id="mj-dir-f"><label for="mj-dir">Dossier contenant les fichiers APA_Comptage-x.y.z-mise-a-jour.zip (et .sha256, .sig)</label><div class="inrow"><input id="mj-dir" type="text" value="${esc(cfg.majDossier || '')}"><button class="btn" id="mj-dir-b">Parcourir…</button></div></div>
       <div class="fld"><span class="lbl">&nbsp;</span><label class="chk"><input type="checkbox" id="mj-auto" ${cfg.majAuto !== false ? 'checked' : ''}> Rechercher automatiquement au démarrage</label></div></div>
       ${App.admin ? '<div class="bar" style="margin-top:12px"><span class="sp"></span><button class="btn" id="mj-save">Enregistrer</button></div>' : ''}</div>
-      <div class="card"><h3>Rechercher et installer</h3><div class="bar"><button class="btn pri" id="mj-chk" data-ro-ok="1">Rechercher une mise à jour</button>${App.admin ? '<button class="btn" id="mj-file">Installer depuis un fichier zip…</button>' : ''}<span class="sp"></span>${e.precedente && App.admin ? `<button class="btn danger" id="mj-back">Revenir à la version ${esc(e.precedente)}</button>` : ''}</div><div id="mj-res"></div></div>`;
+      <div class="card"><h3>Rechercher et installer</h3><div class="bar"><button class="btn pri" id="mj-chk" data-ro-ok="1">Rechercher une mise à jour</button>${App.gest ? '<button class="btn" id="mj-file">Installer depuis un fichier zip…</button>' : ''}<span class="sp"></span>${e.precedente && App.gest ? `<button class="btn danger" id="mj-back">Revenir à la version ${esc(e.precedente)}</button>` : ''}</div><div id="mj-res"></div></div>`;
     const src = () => $('#mj-src .on', pane).dataset.v;
     const showDir = () => { $('#mj-dir-f', pane).style.display = src() === 'dossier' ? '' : 'none'; };
     $$('#mj-src button', pane).forEach(b => b.onclick = () => { if (!App.admin) return; $$('#mj-src button', pane).forEach(x => x.classList.toggle('on', x === b)); showDir(); });
@@ -160,7 +161,7 @@ const CFG = {
       if (!r.nouvelle) { res.innerHTML = `<ul class="alerts"><li class="ok">APA Comptage est à jour (version ${esc(r.actuelle)}).</li></ul>`; return; }
       res.innerHTML = `<div class="subcard"><b>Version ${esc(r.dispo.version)} disponible</b> <span class="muted">(installée : ${esc(r.actuelle)}) · ${mo(r.dispo.taille)}</span>
         ${r.dispo.notes ? `<div class="small" style="white-space:pre-wrap;max-height:180px;overflow:auto;margin-top:8px">${esc(r.dispo.notes.replace(/[*#`]/g, '').trim())}</div>` : ''}
-        ${App.admin ? '<div class="bar" style="margin:10px 0 0"><span class="sp"></span><button class="btn pri" id="mj-dl">Télécharger et vérifier</button></div>' : '<p class="muted">Installation : mode administrateur.</p>'}</div>`;
+        ${App.gest ? '<div class="bar" style="margin:10px 0 0"><span class="sp"></span><button class="btn pri" id="mj-dl">Télécharger et vérifier</button></div>' : '<p class="muted">Installation : rôle gestionnaire ou administrateur.</p>'}</div>`;
       const dl = $('#mj-dl', res); if (dl) dl.onclick = async () => {
         res.innerHTML = `<div class="subcard"><b>Téléchargement…</b><div class="prog"><i id="mj-bar"></i></div><div class="small muted" id="mj-txt"></div></div>`;
         try { pret(await api.majTelecharger()); } catch (err) { res.innerHTML = `<ul class="alerts"><li class="bad">Échec : ${esc(UI.errMsg(err))}</li></ul>`; }
@@ -193,6 +194,43 @@ const CFG = {
       <p>État : ${d.adminDefini ? '<span class="badge b-ok">mot de passe défini</span>' : '<span class="badge b-warn">aucun mot de passe : à définir</span>'} ${d.admin ? '<span class="badge b-ok">mode administrateur ouvert</span>' : ''}</p>
       <div class="bar">${!d.adminDefini ? '<button class="btn pri" id="a-def" data-ro-ok="1">Définir le mot de passe</button>' : d.admin ? '<button class="btn" id="a-chg">Changer le mot de passe</button>' : ''}</div></div>`;
     const a = $('#a-def', pane) || $('#a-chg', pane); if (a) a.onclick = () => App.definirMdp(!d.adminDefini);
+  },
+
+  /* ---------- droits de modification (administrateur) ---------- */
+  async droits(pane) {
+    const [d, lots] = await Promise.all([api.droitsListe(), api.list('lots')]);
+    let L = d.gestionnaires.map(g => Object.assign({}, g));
+    const vus = [...new Set(lots.map(l => Droits.compte(l.operateur)).filter(Boolean).concat([Droits.compte(App.droits.compte)]))].sort();
+    const dessiner = () => {
+      pane.innerHTML = `<div class="card"><h3>Groupes</h3>
+        <table class="t"><thead><tr><th>Groupe</th><th>Qui</th><th>Accès</th></tr></thead><tbody>
+        <tr><td><b>Utilisateurs</b></td><td>Toute personne qui ouvre l'application (rôle par défaut)</td><td>Traiter les comptages · Historique des mesures</td></tr>
+        <tr><td><b>Gestionnaires</b></td><td>Comptes Windows nommés ci-dessous</td><td>+ APA et destinataires · Étalonnage LB5500 · Mise à jour (ajouts et modifications)</td></tr>
+        <tr><td><b>Administrateur</b></td><td>Mode administrateur (mot de passe, bouton 🔑)</td><td>Tout : configuration, droits, suppressions de données, mode test</td></tr></tbody></table>
+        <p class="muted small">Seul l'administrateur modifie les droits et supprime des données. Les droits sont enregistrés dans la base (partagés par tous les postes) et recopiés sur ce poste : <span class="mono">${esc(d.local)}</span>.</p></div>
+        <div class="card"><h3>Gestionnaires (${L.length})</h3>
+        ${L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Compte Windows (matricule)</th><th>Nom</th><th>Nommé le</th><th>Par</th><th></th></tr></thead><tbody>
+          ${L.map((g, i) => `<tr><td class="mono">${esc(g.compte)}</td><td>${esc(g.nom || '')}</td><td>${g.ajoute_le ? UI.date(g.ajoute_le) : '<span class="badge b-warn">à enregistrer</span>'}</td><td>${esc(g.par || '')}</td><td><button class="btn sm danger" data-retirer="${i}">Retirer</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Aucun gestionnaire : tout le monde est utilisateur.</div>'}
+        <datalist id="dl-comptes">${vus.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+        <div class="form" style="margin-top:12px"><div class="fld"><label for="g-c">Compte Windows (matricule)</label><input id="g-c" list="dl-comptes" placeholder="ex. ab123456" autocomplete="off"></div>
+          <div class="fld"><label for="g-n">Nom (facultatif)</label><input id="g-n" autocomplete="off"></div>
+          <div class="fld"><span class="lbl">&nbsp;</span><button class="btn" id="g-add">＋ Ajouter</button></div></div>
+        <p class="muted small">Compte Windows de ce poste : <span class="mono">${esc(App.droits.compte || '?')}</span>. « DOMAINE\\matricule » est accepté (le domaine est retiré).</p>
+        <div class="bar" style="margin-top:12px"><span class="sp"></span><button class="btn pri" id="g-save">Enregistrer les droits</button></div></div>`;
+      $$('[data-retirer]', pane).forEach(b => b.onclick = () => { L.splice(+b.dataset.retirer, 1); dessiner(); });
+      $('#g-add', pane).onclick = () => {
+        const c = Droits.compte($('#g-c', pane).value);
+        if (!Droits.valide(c)) return UI.toast('Compte Windows invalide (lettres, chiffres, . _ - $).', 'bad');
+        if (L.some(g => Droits.compte(g.compte) === c)) return UI.toast('Déjà gestionnaire.', '');
+        L.push({ compte: c, nom: $('#g-n', pane).value.trim() }); dessiner();
+      };
+      $('#g-save', pane).onclick = async () => {
+        const motif = await UI.motif('Enregistrer les droits de modification', `${L.length} gestionnaire(s) : ${L.map(g => esc(g.compte)).join(', ') || 'aucun'}`);
+        if (!motif) return;
+        try { const r = await api.droitsDefinir(L, motif); L = r.gestionnaires.map(g => Object.assign({}, g)); UI.toast('Droits enregistrés.', 'ok'); dessiner(); } catch (e) { UI.toast(UI.errMsg(e), 'bad', 6000); }
+      };
+    };
+    dessiner();
   },
 
   /* ---------- mode test ---------- */

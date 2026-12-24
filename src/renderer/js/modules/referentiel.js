@@ -7,7 +7,7 @@ App.route('referentiel', {
     const [apa, dest] = await Promise.all([api.list('apa'), api.list('destinataires')]);
     this.apa = apa.sort((a, b) => String(a.installation).localeCompare(String(b.installation), 'fr') || String(a.nom).localeCompare(String(b.nom), 'fr'));
     this.dest = dest.sort((a, b) => String(a.installation).localeCompare(String(b.installation), 'fr') || String(a.nom).localeCompare(String(b.nom), 'fr'));
-    v.innerHTML = `<div class="wrap">${App.bandeauAdmin()}<div class="tabs">${[['apa', `APA (${apa.length})`], ['dest', `Destinataires (${dest.length})`], ['import', 'Import des adresses'], ['ctrl', 'Contrôles']].map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div id="pane"></div></div>`;
+    v.innerHTML = `<div class="wrap">${App.bandeauGest()}<div class="tabs">${[['apa', `APA (${apa.length})`], ['dest', `Destinataires (${dest.length})`], ['import', 'Import des adresses'], ['ctrl', 'Contrôles']].map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div id="pane"></div></div>`;
     $$('.tabs button', v).forEach(b => b.onclick = () => { App.setParams({ tab: b.dataset.t }); App.render(); });
     const el = $('#pane', v);
     if (tab === 'apa') this.paneApa(el, p); else if (tab === 'dest') this.paneDest(el, p); else if (tab === 'import') await this.paneImport(el); else this.paneCtrl(el);
@@ -16,7 +16,7 @@ App.route('referentiel', {
   barre(el, p, ajout) {
     el.innerHTML = `<datalist id="dl-inst">${this.installations().map(i => `<option value="${esc(i)}">`).join('')}</datalist>
       <div class="bar"><input id="r-q" type="search" placeholder="Rechercher" value="${esc(p.q || '')}" style="min-height:48px;border:1px solid var(--line);border-radius:11px;padding:0 12px;min-width:280px">
-      <span class="sp"></span>${App.admin ? `<button class="btn" id="r-xl">Reprendre un classeur APA (feuille Config)…</button><button class="btn pri" id="r-add">＋ ${ajout}</button>` : ''}</div><div id="liste"></div>`;
+      <span class="sp"></span>${App.gest ? `<button class="btn" id="r-xl">Reprendre un classeur APA (feuille Config)…</button><button class="btn pri" id="r-add">＋ ${ajout}</button>` : ''}</div><div id="liste"></div>`;
   },
 
   paneApa(el, p) {
@@ -37,8 +37,9 @@ App.route('referentiel', {
     const F = [{ k: 'installation', l: 'Installation', list: 'dl-inst' }, { k: 'nom', l: 'Nom du filtre (tel qu\'écrit par le LB5500)', wide: true }, { k: 'sara_id', l: 'Identifiant du point de contrôle SARA (IdPtCtrlApa)', t: 'num' },
       { k: 'actif', l: 'État', t: 'seg', opts: [{ v: '1', l: 'Actif' }, { v: '0', l: 'Désactivé' }] }, { k: 'commentaire', l: 'Commentaire', t: 'textarea' }];
     const val = Object.assign({}, a, { actif: a.actif === 0 || a.actif === false ? '0' : '1' });
-    const btn = !App.admin ? [{ label: 'Fermer', cls: 'pri' }] : [
-      ...(a.id ? [{ label: 'Historique', onClick: () => { UI.historique('apa', a.id, a.nom); return false; } }, { label: 'Supprimer', cls: 'danger', onClick: async () => {
+    const btn = !App.gest ? [{ label: 'Fermer', cls: 'pri' }] : [
+      ...(a.id ? [{ label: 'Historique', onClick: () => { UI.historique('apa', a.id, a.nom); return false; } }] : []),
+      ...(a.id && App.admin ? [{ label: 'Supprimer', cls: 'danger', onClick: async () => {
         const motif = await UI.motif('Supprimer l\'APA « ' + a.nom + ' »', 'Les mesures déjà enregistrées sont conservées. Pour un APA retiré provisoirement, préférer « Désactivé ».'); if (!motif) return false;
         await api.remove('apa', a.id, { motif }); UI.toast('APA supprimé.'); App.render(); } }] : []), '|', { label: 'Annuler' },
       { label: 'Enregistrer', cls: 'pri', onClick: async m => {
@@ -72,8 +73,8 @@ App.route('referentiel', {
     const F = [{ k: 'installation', l: 'Installation', list: 'dl-inst', wide: true }, { k: 'prenom', l: 'Prénom' }, { k: 'nom', l: 'Nom' }, { k: 'email', l: 'Adresse électronique', wide: true, hint: 'Proposée d\'après prénom.nom@domaine ; modifiable.' },
       { k: 'actif', l: 'État', t: 'seg', opts: [{ v: '1', l: 'Actif' }, { v: '0', l: 'Désactivé' }] }];
     const val = Object.assign({}, d, { actif: d.actif === 0 || d.actif === false ? '0' : '1' });
-    const btn = !App.admin ? [{ label: 'Fermer', cls: 'pri' }] : [
-      ...(d.id ? [{ label: 'Supprimer', cls: 'danger', onClick: async () => { const motif = await UI.motif('Supprimer le destinataire', `${esc(d.prenom)} ${esc(d.nom)} (${esc(d.installation)})`); if (!motif) return false; await api.remove('destinataires', d.id, { motif }); App.render(); } }] : []), '|', { label: 'Annuler' },
+    const btn = !App.gest ? [{ label: 'Fermer', cls: 'pri' }] : [
+      ...(d.id && App.admin ? [{ label: 'Supprimer', cls: 'danger', onClick: async () => { const motif = await UI.motif('Supprimer le destinataire', `${esc(d.prenom)} ${esc(d.nom)} (${esc(d.installation)})`); if (!motif) return false; await api.remove('destinataires', d.id, { motif }); App.render(); } }] : []), '|', { label: 'Annuler' },
       { label: 'Enregistrer', cls: 'pri', onClick: async m => {
         const o = UI.read(m.body, F); o.actif = o.actif === '0' ? 0 : 1;
         if (!o.installation || !o.nom) { UI.toast('Installation et nom obligatoires.', 'bad'); return false; }
@@ -98,7 +99,7 @@ App.route('referentiel', {
         <li>Feuille facultative <b>Paramètres</b> : une ligne « Adresse SARA » suivie de l'adresse déclarée dans les fichiers XML pour SARA.</li></ul>
       <div class="kv"><span>Destinataires enregistrés</span><span>${nbDest}</span><span>Adresse SARA</span><span>${sara ? esc(sara) : '<span class="badge b-bad">non configurée : les mesures définitives ne peuvent pas être traitées</span>'}</span></div>
       <div class="bar" style="margin-top:14px"><button class="btn" id="i-mod">Télécharger le modèle${nbDest ? ' (avec les adresses actuelles)' : ''}</button><span class="sp"></span>
-        ${App.admin ? '<button class="btn pri" id="i-go">Choisir le fichier Excel…</button>' : '<span class="muted">Import : mode administrateur.</span>'}</div></div><div id="i-res"></div>`;
+        ${App.gest ? '<button class="btn pri" id="i-go">Choisir le fichier Excel…</button>' : '<span class="muted">Import : rôle gestionnaire ou administrateur.</span>'}</div></div><div id="i-res"></div>`;
     $('#i-mod', el).onclick = () => {
       const inst = this.installations();
       const lignes = this.dest.length ? this.dest.map(d => [d.installation, d.prenom || '', d.nom || '', d.email || '', d.actif === 0 || d.actif === false ? 'non' : 'oui'])
@@ -131,7 +132,7 @@ App.route('referentiel', {
       ${lu.lignes.length ? `<div class="tbl-wrap" style="max-height:44vh"><table class="t"><thead><tr><th class="n">Ligne</th><th>Installation</th><th>Prénom</th><th>Nom</th><th>Adresse</th><th>Actif</th><th>État</th></tr></thead><tbody>
         ${cmp.erreurs.map(l => ligne(l, 'erreur', 'b-bad')).join('')}${cmp.nouveaux.map(l => ligne(l, 'nouveau', 'b-ok')).join('')}${cmp.modifies.map(m => ligne(m.apres, 'modifié', 'b-warn')).join('')}${cmp.identiques.map(l => ligne(l, 'identique', 'b-mut')).join('')}
         ${cmp.absents.map(d => `<tr class="rouge"><td class="n">—</td><td>${esc(d.installation)}</td><td>${esc(d.prenom || '')}</td><td>${esc(d.nom || '')}</td><td>${esc(d.email || '')}</td><td></td><td><span class="badge b-mut">absent du fichier</span></td></tr>`).join('')}</tbody></table></div>` : ''}
-      <div class="bar" style="margin-top:14px">${cmp.absents.length ? `<label class="chk"><input type="checkbox" id="i-sup"> Supprimer les ${cmp.absents.length} destinataire(s) absent(s) du fichier</label>` : ''}<span class="sp"></span>
+      <div class="bar" style="margin-top:14px">${cmp.absents.length ? (App.admin ? `<label class="chk"><input type="checkbox" id="i-sup"> Supprimer les ${cmp.absents.length} destinataire(s) absent(s) du fichier</label>` : '<span class="muted small">Suppression des absents : administrateur.</span>') : ''}<span class="sp"></span>
         <button class="btn pri" id="i-ok" ${rien && !cmp.absents.length ? 'disabled' : ''}>Appliquer l'import</button></div></div>`;
     $('#i-ok', res).onclick = async () => {
       const sup = $('#i-sup', res) && $('#i-sup', res).checked;
@@ -142,7 +143,7 @@ App.route('referentiel', {
       try {
         await api.saveMany('destinataires', cmp.nouveaux.map(champs).concat(cmp.modifies.map(m => Object.assign({ id: m.id }, champs(m.apres)))), { motif });
         if (sup) for (const d of cmp.absents) await api.remove('destinataires', d.id, { motif });
-        if (saraChange) await api.setParam('traitement', Object.assign({}, P.traitement, { emailSara: lu.emailSara }), motif);
+        if (saraChange) await api.setEmailSara(lu.emailSara, motif);
       } catch (e) { UI.toast(UI.errMsg(e), 'bad', 7000); return; }
       UI.toast('Adresses importées.', 'ok'); App.setParams({ tab: 'dest' }); App.render();
     };

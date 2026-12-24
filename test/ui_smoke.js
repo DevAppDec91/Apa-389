@@ -13,6 +13,7 @@ fs.writeFileSync(path.join(C.resultats, 'LB5500-2', 'S49_dep.csv'), l1 + 'A01 Ba
 const vieillir = f => { const d = new Date(Date.now() - 3600000); fs.utimesSync(f, d, d); };   // export terminé depuis une heure
 for (const f of [path.join(C.resultats, 'LB5500-1', 'S49_def.csv'), path.join(C.resultats, 'LB5500-2', 'S49_dep.csv')]) vieillir(f);
 const errors = [];
+const eq_ = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m + ' — ' + JSON.stringify(a));
 const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); console.log('  ✓ ' + m); };
 (async () => {
   fs.writeFileSync(path.join(DATA, 'config.json'), JSON.stringify({ fullscreen: false, deviceName: 'TEST', majAuto: false }));
@@ -23,12 +24,15 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); console.log('  
   await app.evaluate(({ BrowserWindow, shell }) => { const w = BrowserWindow.getAllWindows()[0]; w.setSize(1366, 860); shell.openPath = async () => ''; });
   const shot = async n => { await win.waitForTimeout(450); await win.screenshot({ path: path.join(OUT, n + '.png') }); };
   await win.waitForSelector('.tile'); await shot('01_accueil');
-  ok(/156 APA · 0 dest/.test(await win.textContent('#view')), 'référentiel repris du classeur (156 APA), aucun destinataire dans le programme');
+  const tuiles = async () => (await win.$$eval('.tile', b => b.map(x => x.dataset.go + (x.dataset.p ? JSON.parse(x.dataset.p).tab : ''))));
+  eq_(await tuiles(), ['traitement', 'historique'], 'premier lancement : rôle utilisateur par défaut (traitement et historique)');
 
   // mot de passe administrateur
   await win.click('#b-admin'); await win.waitForSelector('.modal #ad-a');
   await win.fill('#ad-a', 'motdepasse1'); await win.fill('#ad-b', 'motdepasse1'); await win.click('.modal .btn.pri');
   await win.waitForSelector('#b-ident.admin'); ok(true, 'mode administrateur ouvert');
+  await win.waitForSelector('[data-go=referentiel]');
+  ok(/156 APA · 0 dest/.test(await win.textContent('#view')), 'référentiel repris du classeur (156 APA), aucun destinataire dans le programme');
 
   // dossiers
   await win.click('[data-go=config]'); await win.waitForSelector('[data-k=resultats]');
@@ -139,6 +143,37 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); console.log('  
   await win.click('#mt-off'); await win.click('.modal .btn.pri');
   await win.waitForFunction(() => !document.body.classList.contains('mode-test') && document.querySelector('.tile'), null, { timeout: 20000 });
   ok(/3 fichier\(s\)/.test(await win.textContent('[data-go=historique]')), 'retour au mode normal : historique de production intact');
+  // ---------- droits de modification ----------
+  await win.click('#b-home'); await win.click('[data-go=config]'); await win.click('.tabs button[data-t=droits]'); await win.waitForSelector('#g-c');
+  await win.fill('#g-c', 'CEA\\MCurie'); await win.fill('#g-n', 'Marie Curie'); await win.click('#g-add');
+  await win.click('#g-save'); await win.fill('.modal #mt-x', 'nomination pour le test'); await win.click('.modal .btn.pri'); await win.waitForTimeout(500);
+  await shot('18_droits');
+  ok(/mcurie/.test(await win.textContent('#pane')) && /Marie Curie/.test(await win.textContent('#pane')), 'droits : gestionnaire nommé (domaine retiré)');
+  ok(JSON.parse(fs.readFileSync(path.join(DATA, 'droits.json'), 'utf8')).gestionnaires[0].compte === 'mcurie', 'droits : copie locale écrite');
+  // sortie du mode administrateur : rôle gestionnaire
+  await win.click('#b-admin'); await win.click('.modal .btn.pri');
+  await win.waitForFunction(() => /🛠/.test(document.querySelector('#b-ident').textContent));
+  await win.waitForSelector('.tile'); await win.waitForTimeout(300);
+  eq_(await tuiles(), ['traitement', 'historique', 'referentiel', 'etalonnage', 'configmaj'], 'gestionnaire : traitement, historique, APA, étalonnage, mise à jour');
+  await win.click('[data-go=referentiel]'); await win.waitForSelector('#liste tr.click'); await win.click('#liste tr.click'); await win.waitForSelector('.modal');
+  const bg = await win.$$eval('.modal .mf button', b => b.map(x => x.textContent));
+  ok(bg.includes('Enregistrer') && !bg.includes('Supprimer'), 'gestionnaire : modifier oui, supprimer non');
+  await win.click('.modal [data-x]');
+  await win.click('#b-home'); await win.click('[data-p*=maj]'); await win.waitForSelector('#mj-chk');
+  eq_(await win.$$eval('.tabs button', b => b.map(x => x.dataset.t)), ['maj'], 'gestionnaire : Configuration limitée à Mise à jour');
+  ok(await win.evaluate(() => api.remove('apa', 'x', { motif: 'test' }).then(() => false, e => /Mode administrateur requis/.test(e.message))), 'gestionnaire : suppression refusée par le programme');
+  ok(await win.evaluate(() => api.droitsDefinir([], 'test').then(() => false, () => true)), 'gestionnaire : droits non modifiables');
+  // l'administrateur retire le gestionnaire : rôle utilisateur
+  await win.click('#b-admin'); await win.fill('#ad-m', 'motdepasse1'); await win.click('.modal .btn.pri'); await win.waitForSelector('#b-ident.admin');
+  await win.click('#b-home'); await win.click('[data-go=config]'); await win.click('.tabs button[data-t=droits]'); await win.waitForSelector('[data-retirer]');
+  await win.click('[data-retirer]'); await win.click('#g-save'); await win.fill('.modal #mt-x', 'fin du test'); await win.click('.modal .btn.pri'); await win.waitForTimeout(500);
+  await win.click('#b-admin'); await win.click('.modal .btn.pri');
+  await win.waitForFunction(() => /👤/.test(document.querySelector('#b-ident').textContent));
+  await win.waitForSelector('.tile'); await win.waitForTimeout(300); await shot('19_utilisateur');
+  eq_(await tuiles(), ['traitement', 'historique'], 'utilisateur : traitement et historique seulement');
+  await win.evaluate(() => App.go('etalonnage')); await win.waitForTimeout(300);
+  ok(await win.evaluate(() => App.cur.name) === 'home', 'utilisateur : écran Étalonnage inaccessible');
+  ok(await win.evaluate(() => api.save('apa', { nom: 'x' }).then(() => false, e => /gestionnaire requis/.test(e.message))), 'utilisateur : modification refusée par le programme');
   ok(!errors.length, 'aucune erreur dans la console' + (errors.length ? ' : ' + errors.join(' | ') : ''));
   await app.close();
   console.log('✓ test d\'interface réussi — captures : ' + OUT);

@@ -4,7 +4,7 @@ const js = require('@eslint/js');
 const globals = require('globals');
 
 // objets partagés entre les scripts de l'interface (chargés à la suite dans index.html, sans modules)
-const PARTAGES = ['api', 'App', 'UI', 'Calc', 'Rapport', '$', '$$', 'esc'];
+const PARTAGES = ['api', 'App', 'UI', 'Calc', 'Droits', 'Rapport', '$', '$$', 'esc'];
 
 module.exports = [
   { ignores: ['node_modules/**', 'dist/**', 'src/renderer/embed/**', 'src/shared/*.html', 'sources/**'] },

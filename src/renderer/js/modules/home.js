@@ -15,14 +15,14 @@ App.route('home', {
         ${T('traitement', '☢️', 'Traiter les comptages', 'Lecture des fichiers LB5500-1 et LB5500-2 · aperçu · rapports PDF · fichiers SARA · envoi aux installations', '--c1', '')}
         ${T('historique', '📈', 'Historique des mesures', 'Fichiers traités, activités par APA, réédition des rapports, export Excel', '--c2', lots.length + ' fichier(s)')}
       </div>
-      <h2 class="sec">Référentiel et réglages</h2>
+      ${App.gest ? `<h2 class="sec">Référentiel et réglages</h2>
       <div class="tiles">
         ${T('referentiel', '🧾', 'APA et destinataires', 'Filtres par installation, identifiants SARA, destinataires des rapports', '--c3', actifs + ' APA · ' + dest.length + ' dest.')}
         ${T('etalonnage', '⚖️', 'Étalonnage LB5500', 'Temps de comptage, rendements, bruits de fond, seuils de décision', '--c4', '')}
-        ${T('config', '⚙️', 'Configuration', 'Dossiers, format des fichiers, numérotation des semaines, mails, base réseau, administrateur', '--c6', '')}
+        ${App.admin ? T('config', '⚙️', 'Configuration', 'Dossiers, format des fichiers, numérotation des semaines, mails, base réseau, droits, administrateur', '--c6', '') : ''}
         ${T('config', '⬆️', 'Mise à jour', App.majDispo ? 'Version ' + App.majDispo + ' disponible' : 'Version installée : ' + App.version, App.majDispo ? '--c1' : '--c6', App.majDispo ? 'Nouvelle version' : '', { tab: 'maj' })}
-        ${T('config', '🔄', 'Base de données', d.lastSync ? 'Dernière synchronisation : ' + UI.dateTime(d.lastSync) : d.netPath ? 'Jamais synchronisée' : 'Base locale uniquement', '--c6', d.mode === 'reseau' ? 'Réseau' : 'Local', { tab: 'base' })}
-      </div>
+        ${App.admin ? T('config', '🔄', 'Base de données', d.lastSync ? 'Dernière synchronisation : ' + UI.dateTime(d.lastSync) : d.netPath ? 'Jamais synchronisée' : 'Base locale uniquement', '--c6', d.mode === 'reseau' ? 'Réseau' : 'Local', { tab: 'base' }) : ''}
+      </div>` : ''}
       <h2 class="sec">Derniers fichiers traités</h2>
       ${UI.table([
         { l: 'Traité le', f: l => UI.dateTime(l.updated_at) }, { l: 'Fichier', f: l => esc(l.fichier) }, { l: 'Compteur', k: 'lb' }, { l: 'Type', f: l => App.badgeType(l.type) },

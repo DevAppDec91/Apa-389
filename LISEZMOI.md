@@ -52,6 +52,15 @@ npm run build:win
 Dépôt : https://github.com/DevAppDec91/apa-389 (anciennement dossier `apa-comptage/` du dépôt `decmike91/suivi-tache`).
 Release : tag `apa389-vX.Y.Z` (workflow `.github/workflows/apa-comptage.yml`). Secrets à déclarer dans ce dépôt : `SPRE_SIGN_KEY` (clé privée de signature des mises à jour, la même que pour les versions 1.0.x), SignPath facultatif.
 
+## Droits de modification
+| Rôle | Qui | Accès |
+|---|---|---|
+| Utilisateur | toute personne qui ouvre l'application (par défaut) | Traiter les comptages, Historique des mesures |
+| Gestionnaire | comptes Windows nommés par l'administrateur | + APA et destinataires (dont import des adresses), Étalonnage LB5500, Mise à jour — ajouts et modifications, pas de suppression |
+| Administrateur | mode administrateur (mot de passe, bouton 🔑) | tout : Configuration, droits, suppressions de données, mode test |
+
+Les gestionnaires se nomment dans Configuration → **Droits de modification** (administrateur). Les droits sont enregistrés dans la base (partagés entre postes) et recopiés en local (`APA_Comptage_donnees\droits.json`). Le programme contrôle chaque modification selon le rôle, pas seulement l'affichage.
+
 ## Mode test
 Configuration → **Mode test** (mode administrateur) : mêmes fonctions que l'application, sans toucher aux données réelles.
 - **Base distincte**, locale au poste (`APA_Comptage_donnees\apa_comptage_test.sqlite`), jamais synchronisée avec la base réseau. À sa création, elle reçoit une copie du référentiel et des réglages de production (APA, destinataires, étalonnage, seuils, mot de passe administrateur).
@@ -61,6 +70,10 @@ Configuration → **Mode test** (mode administrateur) : mêmes fonctions que l'a
 - « Revenir au mode normal » rebascule sur la base et les dossiers de production. Le mode reste actif au redémarrage tant qu'il n'est pas quitté.
 
 ## Versions
+### 1.0.4
+- Droits de modification : rôles Utilisateur (par défaut), Gestionnaire (comptes Windows nommés par l'administrateur) et Administrateur ; écrans et modifications selon le rôle ; seul l'administrateur modifie les droits et supprime des données.
+- Onglet Configuration → Droits de modification ; droits enregistrés dans la base et recopiés en local.
+
 ### 1.0.3
 - Mode test (Configuration → Mode test) : base et dossiers distincts, garde-fou contre les dossiers de production, mails jamais envoyés directement, rapports marqués, purge de la base de test.
 - Aide Windows (.chm) : touche F1 ou bouton « ? », ouverte à la page de l'écran en cours (sommaire, index, recherche) ; les mêmes pages s'affichent dans l'application si le fichier ne peut pas être ouvert.

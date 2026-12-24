@@ -5,11 +5,11 @@ App.route('etalonnage', {
   sub: 'Activité (Bq/filtre) = (coups / temps − BDF / temps BDF) / rendement',
   CH: [['tps', 'Temps de comptage (s)'], ['rdtA', 'Rendement α'], ['bdfA', 'Bruit de fond α (coups)'], ['rdtB', 'Rendement β'], ['bdfB', 'Bruit de fond β (coups)'], ['tpsBdf', 'Temps du bruit de fond (s)']],
   async render(v) {
-    const P = await api.params(), E = P.etalonnage, SD = P.sd, dis = App.admin ? '' : 'disabled';
+    const P = await api.params(), E = P.etalonnage, SD = P.sd, dis = App.gest ? '' : 'disabled';
     const inp = (k, val) => `<input data-e="${k}" value="${esc(val === null || val === undefined ? '' : String(val).replace('.', ','))}" ${dis} inputmode="decimal">`;
     const tableLb = lb => `<div class="card"><h3>${lb}</h3><table class="t et"><thead><tr><th></th><th class="n">Définitif</th><th class="n">Dépistage</th></tr></thead><tbody>
       ${this.CH.map(([k, l]) => `<tr><td>${l}</td><td class="n">${inp(`${lb}|definitif|${k}`, (E[lb] || {}).definitif?.[k])}</td><td class="n">${inp(`${lb}|depistage|${k}`, (E[lb] || {}).depistage?.[k])}</td></tr>`).join('')}</tbody></table></div>`;
-    v.innerHTML = `<div class="wrap">${App.bandeauAdmin()}
+    v.innerHTML = `<div class="wrap">${App.gest ? '' : App.bandeauGest()}
       <ul class="alerts"><li>Le type de mesure d'un fichier est reconnu par son temps de comptage : définitif (${E['LB5500-1'].definitif.tps} s) ou dépistage (${E['LB5500-1'].depistage.tps} s) ; tout autre temps range le fichier dans « Autre » sans le traiter. Le bruit de fond est le nombre de coups mesuré pendant le temps du bruit de fond.</li></ul>
       <div class="grid2">${Calc.LBS.map(tableLb).join('')}</div>
       <div class="card"><h3>Seuils de décision (Bq/filtre)</h3><p class="muted small" style="margin-top:0">Une activité inférieure au SD est remplacée par la valeur du SD (rapport : « &lt; SD », SARA : valeur du SD), comme dans le classeur.</p>
@@ -19,7 +19,7 @@ App.route('etalonnage', {
       <div class="card"><h3>Calcul de contrôle</h3><div class="bar"><select id="c-lb">${Calc.LBS.map(l => `<option>${l}</option>`).join('')}</select><select id="c-ty"><option value="definitif">Définitif</option><option value="depistage">Dépistage</option></select>
         <label>Coups α <input id="c-a" value="100" style="width:100px;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:0 8px"></label>
         <label>Coups β <input id="c-b" value="2000" style="width:100px;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:0 8px"></label><b id="c-r"></b></div></div>
-      <div class="bar">${App.admin ? '<button class="btn pri" id="e-save">Enregistrer</button>' : ''}<button class="btn" id="e-histo">Historique des modifications</button></div></div>`;
+      <div class="bar">${App.gest ? '<button class="btn pri" id="e-save">Enregistrer</button>' : ''}<button class="btn" id="e-histo">Historique des modifications</button></div></div>`;
     const lire = () => {
       const e = JSON.parse(JSON.stringify(E)), sd = JSON.parse(JSON.stringify(SD));
       $$('[data-e]', v).forEach(i => { const [a, b, c] = i.dataset.e.split('|'); const n = Calc.num(i.value); if (a === 'sd') sd[b][c] = n; else { e[a] = e[a] || {}; e[a][b] = e[a][b] || {}; e[a][b][c] = n; } });
