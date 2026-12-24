@@ -100,6 +100,41 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); console.log('  
   await win.click('[data-sel]');
   await win.click('#t-go'); await win.click('.modal .btn.pri'); await win.waitForSelector('.modal .subcard', { timeout: 60000 });
   ok(fs.readdirSync(C.rapports).includes('APA-definitif-INB 35-2026-S49-2.pdf'), 'second rapport numéroté -2');
+  // ---------- mode test ----------
+  await win.click('.modal .btn.pri');   // fenêtre de résultat du traitement précédent
+  const nbProd = fs.readdirSync(C.rapports).length;
+  await win.click('#b-home'); await win.click('[data-go=config]'); await win.click('.tabs button[data-t=test]'); await win.waitForSelector('#mt-on');
+  await win.click('#mt-on'); await win.click('.modal .btn.pri');
+  await win.waitForFunction(() => document.body.classList.contains('mode-test') && document.querySelector('.tile'), null, { timeout: 20000 });
+  await shot('16_mode_test_accueil');
+  ok(/Base de test/.test(await win.textContent('#st-db')), 'mode test : bandeau et base de test');
+  // dossiers de production refusés
+  await win.click('[data-go=config]'); await win.waitForSelector('[data-k=resultats]');
+  ok(await win.inputValue('[data-k=resultats]') === '', 'mode test : dossiers vides au départ');
+  await win.fill('[data-k=resultats]', C.resultats); await win.click('#d-save'); await win.waitForTimeout(300);
+  await win.click('#b-home'); await win.click('[data-go=traitement]'); await win.waitForSelector('#t-res .alerts');
+  ok(/dossiers de la production interdits/.test(await win.textContent('#t-res')), 'mode test : dossiers de la production refusés');
+  // dossiers de test
+  const CT = {}; for (const k of Object.keys(C)) { CT[k] = path.join(DATA, 'test_' + k); fs.mkdirSync(CT[k], { recursive: true }); }
+  for (const lb of ['LB5500-1', 'LB5500-2']) fs.mkdirSync(path.join(CT.resultats, lb));
+  const ft = path.join(CT.resultats, 'LB5500-1', 'essai.csv'); fs.writeFileSync(ft, l1 + 'A01 Bat 387 Hall camion;1;;600.00;;100;2000\r\n'); vieillir(ft);
+  await win.click('#b-home'); await win.click('[data-go=config]'); await win.waitForSelector('[data-k=resultats]');
+  for (const [k, d] of Object.entries(CT)) await win.fill(`[data-k=${k}]`, d);
+  await win.click('#d-save'); await win.waitForTimeout(300);
+  await win.click('#b-home'); await win.click('[data-go=traitement]'); await win.waitForSelector('.lot');
+  await win.click('#t-go'); await win.click('.modal .btn.pri'); await win.waitForSelector('.modal .subcard', { timeout: 60000 }); await win.click('.modal .btn.pri');
+  const pt = fs.readdirSync(CT.rapports);
+  ok(pt.length === 1 && fs.readdirSync(CT.xml).length === 1 && fs.readdirSync(C.rapports).length === nbProd, 'mode test : rapport et XML dans les dossiers de test, production inchangée');
+  await win.click('#b-home'); await win.waitForSelector('.tile');
+  ok(/1 fichier\(s\)/.test(await win.textContent('[data-go=historique]')), 'mode test : historique de la base de test');
+  // purge
+  await win.click('[data-go=config]'); await win.click('.tabs button[data-t=test]'); await win.waitForSelector('#mt-pm'); await shot('17_mode_test_config');
+  await win.click('#mt-pm'); await win.click('.modal .btn.danger, .modal .btn.pri'); await win.waitForTimeout(500);
+  ok(/0 fichier\(s\) traité\(s\) · 0 mesure/.test(await win.textContent('#pane')), 'purge de la base de test');
+  // retour au mode normal : production intacte
+  await win.click('#mt-off'); await win.click('.modal .btn.pri');
+  await win.waitForFunction(() => !document.body.classList.contains('mode-test') && document.querySelector('.tile'), null, { timeout: 20000 });
+  ok(/3 fichier\(s\)/.test(await win.textContent('[data-go=historique]')), 'retour au mode normal : historique de production intact');
   ok(!errors.length, 'aucune erreur dans la console' + (errors.length ? ' : ' + errors.join(' | ') : ''));
   await app.close();
   console.log('✓ test d\'interface réussi — captures : ' + OUT);

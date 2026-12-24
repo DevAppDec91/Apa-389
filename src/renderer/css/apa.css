@@ -28,3 +28,6 @@ table.et td input:disabled{background:#f3f4f6;color:var(--ink)}
 #app{min-width:0;width:100%}
 .top .ttl{min-width:0}
 #t-info{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* mode test : bandeau permanent, en-tête orangé */
+body.mode-test .top{background:repeating-linear-gradient(135deg,#7c2d12 0 22px,#9a3412 22px 44px)}
+body.mode-test #app::before{content:"MODE TEST — base et dossiers de test, aucun envoi direct de mail";display:block;background:#f59e0b;color:#1f1300;font-weight:700;text-align:center;padding:5px 10px;font-size:14px;letter-spacing:.03em}

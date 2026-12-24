@@ -4,7 +4,6 @@ const assert = require('assert');
 const fs = require('fs'), os = require('os'), path = require('path');
 const { Store } = require('../src/main/db');
 const seed = require('../src/main/seed');
-const Calc = require('../src/shared/calc');
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const ROOT = path.join(__dirname, '..', 'src');
 

@@ -51,7 +51,18 @@ npm run build:win
 Dépôt : https://github.com/DevAppDec91/apa-389 (anciennement dossier `apa-comptage/` du dépôt `decmike91/suivi-tache`).
 Release : tag `apa389-vX.Y.Z` (workflow `.github/workflows/apa-comptage.yml`). Secrets à déclarer dans ce dépôt : `SPRE_SIGN_KEY` (clé privée de signature des mises à jour, la même que pour les versions 1.0.x), SignPath facultatif.
 
+## Mode test
+Configuration → **Mode test** (mode administrateur) : mêmes fonctions que l'application, sans toucher aux données réelles.
+- **Base distincte**, locale au poste (`APA_Comptage_donnees\apa_comptage_test.sqlite`), jamais synchronisée avec la base réseau. À sa création, elle reçoit une copie du référentiel et des réglages de production (APA, destinataires, étalonnage, seuils, mot de passe administrateur).
+- **Dossiers distincts**, à configurer dans Configuration → Dossiers une fois le mode test activé. Le traitement est refusé si un dossier de test est celui de la production (ou si le dossier SARA de test est dans celui de la production).
+- Aucun envoi direct : le message s'ouvre dans Outlook, objet préfixé `[TEST]`. Rapports PDF marqués « MODE TEST — document sans valeur ». Bandeau orange permanent dans l'application.
+- **Purge** : « Effacer les fichiers traités et les mesures » (référentiel, réglages et dossiers de test conservés) ou « Réinitialiser la base de test » (nouvelle copie de la production, dossiers de test conservés). La purge ne touche ni la base de production ni les fichiers écrits dans les dossiers de test.
+- « Revenir au mode normal » rebascule sur la base et les dossiers de production. Le mode reste actif au redémarrage tant qu'il n'est pas quitté.
+
 ## Versions
+### 1.0.3
+- Mode test (Configuration → Mode test) : base et dossiers distincts, garde-fou contre les dossiers de production, mails jamais envoyés directement, rapports marqués, purge de la base de test.
+
 ### 1.0.2
 - Aucune adresse électronique ni aucun nom de destinataire dans le programme (dépôt public).
 - Nouvel onglet **APA et destinataires → Import des adresses** : chargement des destinataires et de l'adresse SARA depuis un fichier Excel, avec aperçu (nouveaux, modifiés, erreurs, absents), modèle à télécharger et suppression facultative des destinataires absents du fichier.

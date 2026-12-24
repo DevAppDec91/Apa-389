@@ -14,6 +14,7 @@ const { Store, uuid } = require('./db');
 const seed = require('./seed');
 const maj = require('./updater');
 const Trt = require('./traitement');
+const MT = require('./modetest');
 const Mail = require('./mail');
 const Calc = require('../shared/calc');
 const Rapport = require('../shared/rapport');
@@ -41,7 +42,8 @@ const DEFAULT_CONFIG = {
   netDbPath: '',                 // ex. \\alba\spr\PARTAGES\...\APA\apa_comptage.sqlite
   syncIntervalSec: 60,
   fullscreen: false, zoom: 'auto',
-  majSource: 'github', majDossier: '', majAuto: true
+  majSource: 'github', majDossier: '', majAuto: true,
+  modeTest: false                // mode test : base et dossiers distincts (voir modetest.js)
 };
 let CONFIG = Object.assign({}, DEFAULT_CONFIG);
 try { Object.assign(CONFIG, JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'))); } catch (e) { /* première ouverture */ }
@@ -79,19 +81,31 @@ function registerProtocol() {
 /* ---------- Base de données ---------- */
 let win = null;
 function send(ch, payload) { if (win && !win.isDestroyed()) win.webContents.send(ch, payload); }
-let lastDb = null;
 const COMPTE = String(process.env.APA_UTILISATEUR || (() => { try { return os.userInfo().username; } catch (e) { return process.env.USERNAME || ''; } })()).trim();
 let adminJusqua = 0, adminEchecs = 0, adminBloqueJusqua = 0;
 const ADMIN_DUREE = 30 * 60 * 1000;
 const adminActif = () => Date.now() < adminJusqua;
 const auteur = () => (COMPTE || '?') + (adminActif() ? ' (administrateur)' : '');
-const store = new Store({
-  localPath: path.join(DATA_DIR, 'apa_comptage_local.sqlite'),
-  deviceId: CONFIG.deviceId, netPath: CONFIG.netDbPath,
-  onStatus: s => { lastDb = s; send('status', { db: s }); },
-  onData: () => send('data-changed', {}),
-  log, auteur
-});
+function creerStore(localPath, netPath) {
+  const st = new Store({
+    localPath, deviceId: CONFIG.deviceId, netPath,
+    onStatus: s => { if (store === st) send('status', { db: s }); },   // seule la base active met à jour l'écran
+    onData: () => { if (store === st) send('data-changed', {}); },
+    log, auteur
+  });
+  return st;
+}
+/* base de production (synchronisée avec la base réseau) et base de test (locale au poste) ; « store » = base active */
+const prodStore = creerStore(path.join(DATA_DIR, 'apa_comptage_local.sqlite'), CONFIG.netDbPath);
+const FICHIER_TEST = path.join(DATA_DIR, MT.NOM_BASE);
+let testStore = null;
+let store = prodStore;
+const modeTest = () => store === testStore && !!testStore;
+async function ouvrirTest(cheminsTest) {
+  const t = creerStore(FICHIER_TEST, '');
+  await t.open(s => { MT.copierProduction(prodStore, s, cheminsTest); seed.run(s, ROOT); });
+  return t;
+}
 let checkTimer = null, syncTimer = null;
 function startLoops() {
   clearInterval(checkTimer); clearInterval(syncTimer);
@@ -180,15 +194,15 @@ h('param:set', (k, v, motif) => {
   exigerAdmin('modifier les réglages');
   return store.save('params', { id: k, valeur: v }, { motif: motif || null });
 });
-h('sync:now', () => store.status.reachable || CONFIG.netDbPath ? store.sync('manuelle') : { ok: false, msg: 'Aucun emplacement réseau configuré.' });
-h('status:get', () => ({ db: lastDb || store.status, config: CONFIG, dataDir: DATA_DIR, version: app.getVersion(), log: LOG.slice(-150) }));
+h('sync:now', () => modeTest() ? { ok: false, msg: 'Mode test : la base de test est locale à ce poste, elle n\'est pas synchronisée.' } : store.status.reachable || CONFIG.netDbPath ? store.sync('manuelle') : { ok: false, msg: 'Aucun emplacement réseau configuré.' });
+h('status:get', () => ({ db: store.status, modeTest: modeTest(), config: CONFIG, dataDir: DATA_DIR, version: app.getVersion(), log: LOG.slice(-150) }));
 const CONFIG_MODIFIABLE = ['deviceName', 'netDbPath', 'syncIntervalSec', 'fullscreen', 'zoom', 'majSource', 'majDossier', 'majAuto'];
 h('config:set', async (patch) => {
   exigerAdmin('modifier la configuration du poste');
   const before = Object.assign({}, CONFIG);
   patch = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => CONFIG_MODIFIABLE.includes(k)));
   Object.assign(CONFIG, patch); saveConfig();
-  if (patch.netDbPath !== undefined && patch.netDbPath !== before.netDbPath) { log('Emplacement de la base réseau : ' + (CONFIG.netDbPath || '(aucun)')); await store.setNetPath(CONFIG.netDbPath); }
+  if (patch.netDbPath !== undefined && patch.netDbPath !== before.netDbPath) { log('Emplacement de la base réseau : ' + (CONFIG.netDbPath || '(aucun)')); await prodStore.setNetPath(CONFIG.netDbPath); }
   if (patch.syncIntervalSec !== undefined) startLoops();
   if (patch.fullscreen !== undefined && win) win.setFullScreen(!!CONFIG.fullscreen);
   if (patch.zoom !== undefined) appliquerZoom();
@@ -263,15 +277,22 @@ async function pdfDeHtml(html, file) {
 }
 function rapportDe(P) {
   const logo = logoDataUrl(), R = Object.assign({}, Calc.DEFAUTS.rapport, P.rapport || {});
-  const genere = { le: new Date().toLocaleString('fr-FR'), par: COMPTE, poste: CONFIG.deviceName, version: app.getVersion() };
+  const genere = { le: new Date().toLocaleString('fr-FR'), par: COMPTE, poste: CONFIG.deviceName, version: app.getVersion(), test: modeTest() };
   return (lot, groupe) => Rapport.html({ lot, groupe, entete: R.entete, titre: R.titre, logo, genere });
 }
 
 /* ---------- Traitement des comptages ---------- */
 const LOTS = new Map();   // aperçu en cours : id -> lot analysé
 const publicLot = l => { const o = Object.assign({}, l); delete o.chemin; return o; };
+function verifierModeTest(P) {
+  if (!modeTest()) return;
+  const C = Object.assign({}, Calc.DEFAUTS.chemins, prodStore.getParam('chemins', {}) || {});
+  const c = MT.conflits(P.chemins, C);
+  if (c.length) throw new Error('Mode test : dossiers de la production interdits — ' + c.join(' ; ') + ' (Configuration → Dossiers)');
+}
 h('trt:analyser', async () => {
   const P = params();
+  verifierModeTest(P);
   const deja = new Map(store.list('lots').filter(l => l.sha).map(l => [l.sha, l]));
   const r = await Trt.analyserDossiers(P, store.list('apa'), deja);
   LOTS.clear(); for (const l of r.lots) LOTS.set(l.id, l);
@@ -296,7 +317,9 @@ async function envoyerMails(lot, sorties, T) {
     const to = p.installation ? destinatairesDe(p.installation) : [];
     if (!to.length) { res.push({ installation: p.installation, ok: false, msg: 'aucun destinataire' }); continue; }
     const m = Mail.message({ destinataires: to, pdf: p.chemin, nomFichier: path.basename(p.chemin), signature: T.signature || COMPTE, joindre: !!T.joindrePdf });
-    const r = await Mail.envoyer(m, T.mail, app.getPath('temp'));
+    // mode test : jamais d'envoi direct, message ouvert dans Outlook et marqué [TEST]
+    if (modeTest()) { m.subject = '[TEST] ' + m.subject; m.html = '<p style="color:#b45309;font-weight:bold">MODE TEST — rapport sans valeur, ne pas diffuser.</p>' + m.html; }
+    const r = await Mail.envoyer(m, modeTest() && T.mail === 'outlook' ? 'brouillon' : T.mail, app.getPath('temp'));
     res.push({ installation: p.installation, to: m.to, ok: r.ok, msg: r.msg });
     log(`Mail ${path.basename(p.chemin)} → ${m.to} : ${r.msg}`);
   }
@@ -304,6 +327,7 @@ async function envoyerMails(lot, sorties, T) {
 }
 h('trt:valider', async (ids, opts = {}) => {
   const P = params(), T = Object.assign({}, Calc.DEFAUTS.traitement, P.traitement);
+  verifierModeTest(P);
   if (!P.chemins.resultats) throw new Error('dossier des résultats non configuré');
   const libere = await Trt.verrou(P.chemins.resultats, `${CONFIG.deviceName} (${COMPTE})`);
   const resultats = [];
@@ -377,6 +401,46 @@ h('lots:mail', async (id) => {
   const mails = await envoyerMails(r, r.sorties, T);
   store.save('lots', { id, sorties: Object.assign({}, r.sorties, { mails }) }, { motif: 'nouvel envoi des rapports' });
   return mails;
+});
+
+/* ---------- Mode test ---------- */
+function etatTest() {
+  const prodC = Object.assign({}, Calc.DEFAUTS.chemins, prodStore.getParam('chemins', {}) || {});
+  const T = testStore || null;
+  const testC = T ? Object.assign({}, Calc.DEFAUTS.chemins, T.getParam('chemins', {}) || {}) : null;
+  let taille = 0; try { taille = fs.statSync(FICHIER_TEST).size; } catch (e) {}
+  return { actif: modeTest(), fichier: FICHIER_TEST, existe: fs.existsSync(FICHIER_TEST), taille,
+    lots: T ? T.list('lots').length : null, mesures: T ? T.list('mesures').length : null,
+    conflits: testC ? MT.conflits(testC, prodC) : [], manquants: testC ? MT.manquants(testC) : [] };
+}
+async function basculer(test) {
+  if (test === modeTest()) return etatTest();
+  store.flush(); LOTS.clear(); adminJusqua = Date.now() + ADMIN_DUREE;
+  if (test) { if (!testStore) testStore = await ouvrirTest(null); store = testStore; }
+  else store = prodStore;
+  CONFIG.modeTest = test; saveConfig(); startLoops(); store.check();
+  log(test ? `MODE TEST activé (compte ${COMPTE}) : base ${FICHIER_TEST}` : `Retour au mode normal (compte ${COMPTE}).`);
+  if (win) win.webContents.reload();
+  return etatTest();
+}
+h('test:etat', () => etatTest());
+h('test:activer', () => { exigerAdmin('activer le mode test'); return basculer(true); });
+h('test:desactiver', () => { exigerAdmin('quitter le mode test'); return basculer(false); });
+h('test:purger', async (mode) => {
+  exigerAdmin('purger la base de test');
+  if (!modeTest()) throw new Error('la purge ne s\'applique qu\'en mode test');
+  if (mode === 'complet') {
+    const garder = testStore.getParam('chemins', null);
+    testStore.flush(); MT.supprimerBase(FICHIER_TEST);
+    testStore = await ouvrirTest(garder); store = testStore; LOTS.clear(); startLoops();
+    log(`Base de test réinitialisée (nouvelle copie du référentiel de production, dossiers de test conservés) — compte ${COMPTE}.`);
+    if (win) win.webContents.reload();
+    return etatTest();
+  }
+  const nb = MT.purgerMesures(testStore); LOTS.clear();
+  log(`Base de test purgée : ${nb.lots} fichier(s) traité(s), ${nb.mesures} mesure(s) effacés — compte ${COMPTE}.`);
+  send('data-changed', {});
+  return Object.assign(etatTest(), { purge: nb });
 });
 
 /* ---------- Divers ---------- */
@@ -484,7 +548,8 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 if (process.platform === 'win32') app.setAppUserModelId('fr.spre.apa');
 app.whenReady().then(async () => {
   registerProtocol();
-  await store.open(s => seed.run(s, ROOT));
+  await prodStore.open(s => seed.run(s, ROOT));
+  if (CONFIG.modeTest) { testStore = await ouvrirTest(null); store = testStore; log('MODE TEST actif : base ' + FICHIER_TEST); }
   log(`Démarrage APA Comptage ${app.getVersion()} · poste ${CONFIG.deviceName} (${CONFIG.deviceId}) · compte ${COMPTE} · données : ${DATA_DIR}`);
   createWindow();
   store.check();
@@ -496,8 +561,8 @@ app.on('before-quit', async (e) => {
   if (quitting) return;
   e.preventDefault(); quitting = true;
   clearInterval(checkTimer); clearInterval(syncTimer);
-  try { store.flush(); if (store.status.reachable && store.status.pending) await Promise.race([store.sync('fermeture'), new Promise(r => setTimeout(r, 8000))]); } catch (err) {}
-  store.flush();
+  try { if (testStore) testStore.flush(); prodStore.flush(); if (prodStore.status.reachable && prodStore.status.pending) await Promise.race([prodStore.sync('fermeture'), new Promise(r => setTimeout(r, 8000))]); } catch (err) {}
+  prodStore.flush(); if (testStore) testStore.flush();
   app.exit(0);
 });
 app.on('window-all-closed', () => app.quit());

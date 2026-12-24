@@ -1,7 +1,7 @@
 /* Configuration : dossiers, traitement (semaines, mails), format du fichier LB5500, rapport, base, mise à jour, poste, administrateur, historique */
 'use strict';
 const ONGLETS_CFG = [['dossiers', 'Dossiers'], ['traitement', 'Traitement et mails'], ['fichier', 'Fichier du LB5500'], ['rapport', 'Rapport'], ['base', 'Base de données'],
-  ['maj', 'Mise à jour'], ['poste', 'Poste et journal'], ['admin', 'Administrateur'], ['histo', 'Historique']];
+  ['maj', 'Mise à jour'], ['poste', 'Poste et journal'], ['admin', 'Administrateur'], ['test', 'Mode test'], ['histo', 'Historique']];
 App.route('config', {
   title: 'Configuration',
   async render(v, p) {
@@ -29,7 +29,7 @@ const CFG = {
       { k: 'rapports', l: 'Rapports PDF', t: 'dir', wide: true },
       { k: 'xml', l: 'Fichiers XML pour SARA', t: 'dir', wide: true },
       { k: 'erreur', l: 'Fichiers d\'erreurs (lignes non transmises)', t: 'dir', wide: true }];
-    pane.innerHTML = `<div class="card"><h3>Dossiers de travail</h3>${UI.form(F, P.chemins)}
+    pane.innerHTML = `${App.modeTest ? '<ul class="alerts"><li><b>Mode test</b> : dossiers propres au mode test, distincts de ceux de la production (vérifié avant chaque traitement).</li></ul>' : ''}<div class="card"><h3>Dossiers de travail${App.modeTest ? ' · mode test' : ''}</h3>${UI.form(F, P.chemins)}
       <div class="bar" style="margin-top:14px"><button class="btn" id="d-test" data-ro-ok="1">Tester l'accès</button><span class="sp"></span>${App.admin ? '<button class="btn pri" id="d-save">Enregistrer</button>' : ''}</div><div id="d-res"></div></div>`;
     UI.bind(pane);
     $('#d-test', pane).onclick = async () => {
@@ -193,6 +193,41 @@ const CFG = {
       <p>État : ${d.adminDefini ? '<span class="badge b-ok">mot de passe défini</span>' : '<span class="badge b-warn">aucun mot de passe : à définir</span>'} ${d.admin ? '<span class="badge b-ok">mode administrateur ouvert</span>' : ''}</p>
       <div class="bar">${!d.adminDefini ? '<button class="btn pri" id="a-def" data-ro-ok="1">Définir le mot de passe</button>' : d.admin ? '<button class="btn" id="a-chg">Changer le mot de passe</button>' : ''}</div></div>`;
     const a = $('#a-def', pane) || $('#a-chg', pane); if (a) a.onclick = () => App.definirMdp(!d.adminDefini);
+  },
+
+  /* ---------- mode test ---------- */
+  async test(pane) {
+    const e = await api.testEtat();
+    const mo2 = n => n ? (n / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mo' : '—';
+    pane.innerHTML = `<div class="card"><h3>Mode test</h3>
+      <p style="margin-top:0">Le mode test reprend toutes les fonctions de l'application avec <b>une base de données distincte</b> et <b>des dossiers distincts</b>, pour essayer un fichier, un réglage ou une nouvelle version sans toucher aux données réelles.</p>
+      <ul class="small"><li>Base de test locale à ce poste (jamais synchronisée avec la base réseau). À sa création, elle reçoit une copie du référentiel et des réglages de production : APA, destinataires, étalonnage, seuils, mot de passe administrateur.</li>
+        <li>Dossiers de test à configurer (Configuration → Dossiers, une fois le mode test activé) ; le traitement est refusé s'ils reprennent un dossier de la production.</li>
+        <li>Aucun envoi direct de mail : le message s'ouvre dans Outlook, marqué [TEST]. Les rapports PDF portent la mention « MODE TEST ».</li></ul>
+      <div class="kv"><span>État</span><span>${e.actif ? '<span class="badge b-warn">mode test actif</span>' : '<span class="badge b-ok">mode normal</span>'}</span>
+        <span>Base de test</span><span class="mono">${esc(e.fichier)}${e.existe ? ' · ' + mo2(e.taille) : ' · pas encore créée'}</span>
+        ${e.actif ? `<span>Contenu</span><span>${e.lots} fichier(s) traité(s) · ${e.mesures} mesure(s)</span>
+        <span>Dossiers de test</span><span>${e.conflits.length ? `<span class="badge b-bad">${esc(e.conflits.join(' ; '))}</span>` : e.manquants.length ? `<span class="badge b-warn">à configurer : ${esc(e.manquants.join(', '))}</span>` : '<span class="badge b-ok">configurés, distincts de la production</span>'}</span>` : ''}</div>
+      ${App.admin ? `<div class="bar" style="margin-top:14px">${e.actif ? '<button class="btn pri" id="mt-off">Revenir au mode normal</button>' : '<button class="btn pri" id="mt-on">Activer le mode test</button>'}<span class="sp"></span>
+        ${e.actif ? '<button class="btn" id="mt-dos">Configurer les dossiers de test</button>' : ''}</div>` : '<p class="muted">Activation et purge : mode administrateur.</p>'}</div>
+      ${e.actif && App.admin ? `<div class="card"><h3>Purger la base de test</h3>
+        <div class="bar"><button class="btn danger" id="mt-pm">Effacer les fichiers traités et les mesures</button><span class="muted small">Référentiel, réglages et dossiers de test conservés.</span></div>
+        <div class="bar"><button class="btn danger" id="mt-pc">Réinitialiser la base de test</button><span class="muted small">Base recréée avec une nouvelle copie du référentiel de production ; dossiers de test conservés.</span></div>
+        <p class="muted small">La purge ne touche ni la base de production ni les fichiers déjà écrits dans les dossiers de test.</p></div>` : ''}`;
+    const on = $('#mt-on', pane); if (on) on.onclick = async () => {
+      if (!await UI.confirm('Activer le mode test sur ce poste ?<br><span class="muted" style="font-size:15px">L\'application redémarre son affichage sur la base de test. Pensez à configurer les dossiers de test avant tout traitement.</span>', { ok: 'Activer le mode test' })) return;
+      try { await api.testActiver(); } catch (err) { UI.toast(UI.errMsg(err), 'bad'); }
+    };
+    const off = $('#mt-off', pane); if (off) off.onclick = async () => { if (await UI.confirm('Revenir au mode normal (base et dossiers de production) ?', { ok: 'Revenir au mode normal' })) { try { await api.testDesactiver(); } catch (err) { UI.toast(UI.errMsg(err), 'bad'); } } };
+    const dos = $('#mt-dos', pane); if (dos) dos.onclick = () => { App.setParams({ tab: 'dossiers' }); App.render(); };
+    const pm = $('#mt-pm', pane); if (pm) pm.onclick = async () => {
+      if (!await UI.confirm(`Effacer de la base de test ${e.lots} fichier(s) traité(s) et ${e.mesures} mesure(s) ?`, { ok: 'Purger', danger: true })) return;
+      try { const r = await api.testPurger('mesures'); UI.toast(`Base de test purgée : ${r.purge.lots} fichier(s), ${r.purge.mesures} mesure(s).`, 'ok'); App.render(); } catch (err) { UI.toast(UI.errMsg(err), 'bad'); }
+    };
+    const pc = $('#mt-pc', pane); if (pc) pc.onclick = async () => {
+      if (!await UI.confirm('Réinitialiser complètement la base de test ?<br><span class="muted" style="font-size:15px">Tout son contenu est effacé, puis le référentiel et les réglages de production sont recopiés.</span>', { ok: 'Réinitialiser', danger: true })) return;
+      try { await api.testPurger('complet'); } catch (err) { UI.toast(UI.errMsg(err), 'bad'); }
+    };
   },
 
   /* ---------- historique des modifications ---------- */

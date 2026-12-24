@@ -8,7 +8,9 @@ const App = {
 
   async start() {
     const s = await api.status();
-    this.config = s.config; this.status.db = s.db; this.version = s.version; this.dataDir = s.dataDir;
+    this.config = s.config; this.status.db = s.db; this.version = s.version; this.dataDir = s.dataDir; this.modeTest = !!s.modeTest;
+    document.body.classList.toggle('mode-test', this.modeTest);
+    if (this.modeTest) document.title = 'APA Comptage — MODE TEST';
     this.majDroits(await api.droits());
     $('#b-home').onclick = () => this.home();
     $('#b-back').onclick = () => this.back();
@@ -78,7 +80,7 @@ const App = {
     v.onclick = null; v.oninput = null; v.onchange = null; v.scrollTop = 0;   // aucun gestionnaire d'un écran précédent
     const title = typeof r.title === 'function' ? r.title(this.cur.params) : r.title;
     $('#t-title').innerHTML = `<span class="logo-dot"></span>${esc(title || 'APA Comptage')}`;
-    $('#t-sub').textContent = r.sub || (this.cur.name === 'home' ? `Comptage des aérosols prélevés sur filtre · LB5500 · v${this.version}` : 'APA Comptage');
+    $('#t-sub').textContent = (this.modeTest ? 'MODE TEST · ' : '') + (r.sub || (this.cur.name === 'home' ? `Comptage des aérosols prélevés sur filtre · LB5500 · v${this.version}` : 'APA Comptage'));
     $('#b-back').hidden = this.cur.name === 'home';
     try { await r.render(v, this.cur.params || {}); }
     catch (e) { console.error(e); v.innerHTML = `<div class="wrap"><ul class="alerts"><li class="bad">Erreur d'affichage : ${esc(UI.errMsg(e))}</li></ul></div>`; }
@@ -86,6 +88,7 @@ const App = {
   paintStatus() {
     const d = this.status.db || {}, cd = $('#st-db'), net = d.mode === 'reseau';
     cd.className = 'chip-st ' + (d.syncing ? 'syncing ' : '') + (!d.netPath ? 'warn' : net ? (d.pending ? 'warn' : 'ok') : 'bad');
+    if (this.modeTest) { cd.className = 'chip-st warn'; $('.txt', cd).textContent = 'Base de test'; cd.title = 'Mode test : base locale à ce poste, non synchronisée'; return; }
     $('.txt', cd).textContent = !d.netPath ? 'Base locale' : net ? (d.pending ? 'Réseau · envoi…' : 'Réseau') : `Local${d.pending ? ' · modifs en attente' : ''}`;
     cd.title = (d.error || '') + (d.lastSync ? '\nDernière synchro : ' + UI.dateTime(d.lastSync) : '');
   },

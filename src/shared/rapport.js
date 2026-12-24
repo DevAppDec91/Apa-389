@@ -16,7 +16,7 @@
       <td class="g">${esc(l.nom)}</td><td>${esc(l.sara_id ?? '—')}</td><td>${Calc.fr(lot.date_pose)}</td><td>${Calc.fr(lot.date_retrait)}</td><td class="n">${esc(e.tps)}</td>
       <td class="n">${esc(l.coups_a ?? '—')}</td><td class="n">${v(l.act_a, l.inf_a, sd.a)}</td><td class="n">${esc(l.coups_b ?? '—')}</td><td class="n">${v(l.act_b, l.inf_b, sd.b)}</td></tr>`;
     const nbRouges = lignes.filter(l => !(l.correspondance && l.act_a !== null && l.act_b !== null)).length;
-    return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>${esc(titre)}</title><style>
+    return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>${genere.test ? '[TEST] ' : ''}${esc(titre)}</title><style>
 @page{size:A4;margin:12mm 11mm 14mm}
 body{font:10pt/1.35 "Segoe UI",Arial,sans-serif;color:#111;margin:0}
 .ent{display:flex;gap:14px;align-items:center;border-bottom:2px solid #c8102e;padding-bottom:6px}
@@ -28,7 +28,10 @@ table{width:100%;border-collapse:collapse;font-size:9pt}th,td{border:1px solid #
 th{background:#eceff3;font-weight:600}td.g{text-align:left}td.n{text-align:right;font-variant-numeric:tabular-nums}
 tr{page-break-inside:avoid}tr.rouge td{color:#d00000}.err{color:#d00000;font-style:italic}
 .note{color:#d00000;font-size:9pt;margin:6px 0}.pied{margin-top:10px;font-size:8pt;color:#555;display:flex;justify-content:space-between;gap:10px}
-.etal{font-size:8pt;color:#444;margin-top:6px}</style></head><body>
+.etal{font-size:8pt;color:#444;margin-top:6px}
+.test{border:2px solid #b45309;color:#b45309;text-align:center;font-weight:700;padding:4px;margin:0 0 8px;letter-spacing:.05em}
+.filigrane{position:fixed;top:42%;left:0;right:0;text-align:center;font-size:72pt;font-weight:800;color:rgba(180,83,9,.12);transform:rotate(-28deg);z-index:-1}</style></head><body>
+${genere.test ? '<div class="filigrane">MODE TEST</div><div class="test">MODE TEST — DOCUMENT SANS VALEUR, NE PAS DIFFUSER</div>' : ''}
 <div class="ent">${logo ? `<img src="${esc(logo)}" alt="">` : ''}<div>${entete.map(x => `<p>${esc(x)}</p>`).join('')}</div></div>
 <h1>${esc(titre)}</h1><h2>${lot.type === 'definitif' ? 'Mesure Définitive' : 'Mesure Dépistage'}</h2>
 <div class="kv"><span>Installation : <b>${esc(groupe.installation || 'non identifiée')}</b></span><span>Semaine : <b>${esc(lot.semaine)} / ${esc(lot.annee)}</b></span>
