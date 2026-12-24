@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="keywords" content="base réseau;synchronisation;local;hors ligne;conflit;sauvegarde">
+<title>Base de données et synchronisation</title><link rel="stylesheet" href="aide.css"></head>
+<body>
+<h1>Base de données et synchronisation</h1>
+<p>Chaque poste travaille sur sa <b>base locale</b> et la synchronise avec une <b>base réseau</b> partagée (fichier SQLite sur un partage), indiquée dans Configuration &gt; Base de données.</p>
+<ul><li><b>Réseau</b> : les modifications sont envoyées en quelques secondes ; celles des autres postes sont récupérées régulièrement (60 s par défaut).</li>
+<li><b>Local</b> : la base réseau est inaccessible ; l'application reste utilisable et les modifications restent « en attente » jusqu'au retour du réseau.</li>
+<li><b>Conflits</b> : si deux postes modifient la même donnée hors réseau, la plus récente l'emporte ; l'autre version reste dans l'<a href="tracabilite.html">historique</a>.</li></ul>
+<p>Sont partagés : référentiel, destinataires, étalonnage, réglages, mot de passe administrateur, fichiers traités et mesures. <span class="b">Copie de la base locale</span> enregistre une copie de sauvegarde.</p>
+<p>La <a href="modetest.html">base de test</a> n'est jamais synchronisée.</p>
+</body></html>

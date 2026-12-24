@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="keywords" content="traitement;aperçu;valider;LB5500-1;LB5500-2;définitif;dépistage;autre;lignes rouges">
+<title>Traiter les comptages</title><link rel="stylesheet" href="aide.css"></head>
+<body>
+<h1>Traiter les comptages</h1>
+<p>Les compteurs exportent leurs fichiers dans les sous-dossiers <code>LB5500-1</code> et <code>LB5500-2</code> du dossier des résultats.</p>
+<h2>1. Analyse (aperçu)</h2>
+<p>À l'ouverture de l'écran, chaque fichier est lu et affiché. <b>Rien n'est encore déplacé, écrit ni envoyé.</b> Pour chaque fichier :</p>
+<ul>
+<li><b>Type</b> : <i>définitif</i> (temps de comptage définitif, 600 s), <i>dépistage</i> (60 s) ou <i>autre</i> (temps non reconnu : le fichier sera seulement rangé dans l'archive « Autre »). Le type est celui de la majorité des lignes.</li>
+<li><b>Dates</b> : comptage, pose, retrait, semaine (voir <a href="dates.html">Dates et semaines</a>). <span class="b">Modifier les dates</span> permet de les corriger.</li>
+<li><b>Installations</b> présentes : un rapport, un fichier SARA et un envoi par installation.</li>
+<li><b>Détail des lignes</b> : coups, activités, statut. Les lignes en <span style="color:#c8102e">rouge</span> ne sont pas transmises à SARA.</li>
+</ul>
+<h2>Lignes non transmises (en rouge)</h2>
+<table><tr><th>Motif</th><th>Que faire</th></tr>
+<tr><td>Aucune correspondance dans le référentiel</td><td>Le nom du filtre écrit par le compteur n'existe pas dans le <a href="referentiel.html">référentiel</a> : l'ajouter ou corriger le nom, puis rouvrir l'écran.</td></tr>
+<tr><td>Comptage illisible</td><td>Vérifier le fichier du compteur.</td></tr>
+<tr><td>Temps de mesure différent du temps configuré</td><td>La ligne n'a pas été comptée avec le temps du type de mesure : l'activité serait fausse.</td></tr>
+<tr><td>Identifiant SARA manquant</td><td>Compléter l'identifiant de l'APA dans le référentiel.</td></tr>
+</table>
+<h2>Alertes</h2>
+<ul>
+<li><b>Fichier identique déjà traité</b> : non coché, pour éviter un doublon dans SARA.</li>
+<li><b>Fichier modifié il y a moins d'une minute</b> : le compteur l'écrit peut-être encore ; non coché. Revenir sur l'écran un peu plus tard.</li>
+<li><b>Déjà présent pour cette semaine</b> : un rapport ou un XML de même nom existe ; les nouveaux fichiers seront numérotés <code>-2</code>, <code>-3</code>… Rien n'est écrasé.</li>
+<li><b>Même filtre présent plusieurs fois</b>, <b>comptages sans nom</b>, <b>plusieurs installations</b> : à vérifier avant de valider.</li>
+</ul>
+<p>Un fichier en <b>erreur</b> (date illisible, étalonnage incomplet, adresse SARA non configurée…) ne peut pas être coché.</p>
+<h2>2. Validation</h2>
+<p>Cocher les fichiers, choisir d'envoyer ou non les rapports, puis <span class="b">Valider et traiter</span>. Pour chaque fichier :</p>
+<ol><li>rapports PDF (dossier des rapports) ;</li><li>fichiers XML SARA (mesures définitives) ;</li><li>archivage du fichier du compteur dans <code>année-semaine</code> ;</li><li>lignes non transmises ajoutées au fichier d'erreurs de la semaine ;</li><li>enregistrement dans l'historique, puis envoi des mails.</li></ol>
+<div class="info">Le traitement est « tout ou rien » : en cas d'échec (réseau, PDF…), aucun rapport ni XML n'est laissé et le fichier du compteur reste à sa place. Un nouvel essai ne crée donc pas de doublon dans SARA.</div>
+<p>Un seul poste traite à la fois : si un autre poste est en cours, un message le signale.</p>
+<p class="voir">Voir aussi : <a href="dates.html">Dates et semaines</a> · <a href="calcul.html">Calcul des activités</a> · <a href="sorties.html">Rapports, SARA et archives</a> · <a href="mails.html">Envoi des rapports</a></p>
+</body></html>

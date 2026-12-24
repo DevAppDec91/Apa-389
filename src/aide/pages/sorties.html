@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="keywords" content="rapport;PDF;XML;SARA;archive;erreurs;noms de fichiers">
+<title>Rapports, SARA et archives</title><link rel="stylesheet" href="aide.css"></head>
+<body>
+<h1>Rapports, SARA et archives</h1>
+<table><tr><th>Fichier produit</th><th>Nom</th><th>Dossier</th></tr>
+<tr><td>Rapport d'analyse (un par installation)</td><td><code>APA-definitif-INB 35-2026-S49.pdf</code><br><code>APA-depistage-…pdf</code></td><td>Rapports PDF</td></tr>
+<tr><td>Fichier pour SARA (mesures définitives, un par installation)</td><td><code>APA-INB 35-2026-49.xml</code></td><td>Fichiers XML pour SARA</td></tr>
+<tr><td>Lignes non transmises de la semaine</td><td><code>Erreur-2026-49.txt</code> (complété à chaque traitement)</td><td>Fichiers d'erreurs</td></tr>
+<tr><td>Fichier du compteur</td><td>nom d'origine</td><td>Archive définitif, dépistage ou autre, sous-dossier <code>2026-49</code></td></tr></table>
+<ul>
+<li>Un fichier de même nom n'est jamais écrasé : le nouveau est numéroté <code>-2</code>, <code>-3</code>…</li>
+<li>Le XML est écrit sous un nom provisoire puis renommé : SARA ne lit jamais un fichier incomplet.</li>
+<li>Le rapport indique l'installation, la semaine, le compteur, la date du comptage, l'étalonnage utilisé et, pour chaque filtre, l'identifiant SARA, les dates, les coups et les activités. Les lignes non transmises sont en rouge.</li>
+<li>Le logo et l'en-tête du rapport se règlent dans Configuration &gt; Rapport.</li>
+</ul>
+<p class="voir">Voir aussi : <a href="traitement.html">Traiter les comptages</a> · <a href="historique.html">Historique</a></p>
+</body></html>

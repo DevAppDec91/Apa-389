@@ -28,6 +28,10 @@ jobs:
       - run: npm ci
       - name: Analyse statique (ESLint)
         run: npm run lint
+      - name: "Compilation de l'aide (.chm) — contrôle des sources ; le .chm livré est celui du dépôt (npm run aide)"
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fp-utils >/dev/null
+          node tools/build_aide.js
       - name: Tests automatiques (calculs APA, traitement des fichiers, base, mises à jour)
         run: npm test
       - name: Test d'interface (Electron sous Xvfb, fichiers LB5500 synthétiques)

@@ -11,10 +11,11 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "test": "node test/test_calc.js && node test/test_traitement.js && node test/test_base.js && node test/test_modetest.js && node test/test_maj.js",
+    "test": "node test/test_calc.js && node test/test_traitement.js && node test/test_base.js && node test/test_modetest.js && node test/test_maj.js && node test/test_aide.js",
     "test:ui": "xvfb-run -a -s \"-screen 0 1600x1000x24\" node test/ui_smoke.js",
     "lint": "eslint .",
-    "build:win": "electron-builder --win dir --x64 --publish never"
+    "build:win": "electron-builder --win dir --x64 --publish never",
+    "aide": "node tools/build_aide.js"
   },
   "dependencies": {
     "sql.js": "^1.13.0",

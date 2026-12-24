@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld('api', {
   params: inv('param:all'), setParam: inv('param:set'),
   droits: inv('droits:get'), adminConnexion: inv('admin:connexion'), adminDeconnexion: inv('admin:deconnexion'), adminDefinir: inv('admin:definir'),
   syncNow: inv('sync:now'), netTest: inv('net:test'), status: inv('status:get'), setConfig: inv('config:set'),
-  testerDossiers: inv('dossiers:tester'), openDir: inv('dialog:openDir'), openPath: inv('shell:open'),
+  testerDossiers: inv('dossiers:tester'), openDir: inv('dialog:openDir'), openPath: inv('shell:open'), aide: inv('aide:ouvrir'),
   readExcel: inv('excel:read'), writeExcel: inv('excel:write'),
   analyser: inv('trt:analyser'), dates: inv('trt:dates'), valider: inv('trt:valider'),
   testEtat: inv('test:etat'), testActiver: inv('test:activer'), testDesactiver: inv('test:desactiver'), testPurger: inv('test:purger'),

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="keywords" content="dates;semaine;pose;retrait;ISO;NO.SEMAINE;année">
+<title>Dates et semaines</title><link rel="stylesheet" href="aide.css"></head>
+<body>
+<h1>Dates et semaines</h1>
+<p>Les dates sont calculées à partir de la <b>date du comptage</b> lue dans le fichier du compteur :</p>
+<ul>
+<li><b>Date de retrait</b> (prélèvement) : le jeudi de la semaine qui précède le comptage.</li>
+<li><b>Date de pose</b> : la date de retrait moins la durée de pose (7 ou 14 jours, au choix dans l'aperçu ; valeur par défaut dans Configuration &gt; Traitement et mails).</li>
+<li><b>Semaine et année</b> : celles du jeudi de retrait.</li>
+</ul>
+<h2>Numérotation des semaines</h2>
+<table><tr><th>Réglage</th><th>Semaines</th><th>Usage</th></tr>
+<tr><td>NO.SEMAINE Excel (APA-V3)</td><td>du dimanche au samedi ; la semaine du 1er janvier est la semaine 1</td><td>numérotation du classeur APA-V3, à garder pour la continuité dans SARA</td></tr>
+<tr><td>ISO 8601</td><td>du lundi au dimanche ; la semaine du premier jeudi est la semaine 1</td><td>norme européenne</td></tr></table>
+<p>Les deux diffèrent certaines années (en 2027, ISO = Excel − 1).</p>
+<div class="note">Le classeur APA-V3 donnait « semaine 0 » en début janvier et prenait l'année choisie dans la liste. APA Comptage prend toujours la semaine et l'année du jeudi de retrait (exemple : un comptage le 5 janvier 2027 correspond à la semaine 53 de 2026).</div>
+<h2>Correction manuelle</h2>
+<p>Dans l'aperçu, <span class="b">Modifier les dates</span> permet de saisir la pose, le retrait, la semaine et l'année. Ces valeurs figurent dans le rapport, le fichier SARA et les noms de fichiers ; le fichier traité porte la mention « dates modifiées à la main ».</p>
+<p class="voir">Voir aussi : <a href="traitement.html">Traiter les comptages</a></p>
+</body></html>

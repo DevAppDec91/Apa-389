@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="keywords" content="calcul;activité;formule;rendement;bruit de fond;seuil de décision;SD;arrondi">
+<title>Calcul des activités</title><link rel="stylesheet" href="aide.css"></head>
+<body>
+<h1>Calcul des activités</h1>
+<h2>Formule</h2>
+<p><code>Activité (Bq/filtre) = (coups / temps de comptage − bruit de fond / temps du bruit de fond) / rendement</code></p>
+<p>Elle est calculée séparément pour α et β, avec l'<a href="etalonnage.html">étalonnage</a> du compteur (LB5500-1 ou LB5500-2) et du type de mesure (définitif ou dépistage), puis arrondie à 4 décimales (arrondi identique à celui d'Excel/VBA).</p>
+<h2>Seuil de décision (SD)</h2>
+<p>Une activité inférieure au SD est remplacée par la valeur du SD :</p>
+<ul><li>dans le rapport, elle s'affiche « &lt; SD » (par exemple <code>&lt; 0,02</code>) ;</li>
+<li>dans le fichier SARA, c'est la valeur du SD qui est transmise (comme le classeur APA-V3).</li></ul>
+<h2>Exemple</h2>
+<p>LB5500-1, mesure définitive : 100 coups α en 600 s, bruit de fond α 0,3 coup en 60 s, rendement α 0,3807 :<br>
+(100/600 − 0,3/60) / 0,3807 = <b>0,4247 Bq/filtre</b>.</p>
+<p>L'écran Étalonnage propose un <b>calcul de contrôle</b> pour vérifier un résultat.</p>
+<p class="voir">Voir aussi : <a href="etalonnage.html">Étalonnage</a> · <a href="traitement.html">Traiter les comptages</a></p>
+</body></html>

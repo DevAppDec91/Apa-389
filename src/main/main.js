@@ -22,6 +22,7 @@ const Rapport = require('../shared/rapport');
 const ROOT = path.join(__dirname, '..');           // src/
 const UI = path.join(ROOT, 'renderer');
 const SHARED = path.join(ROOT, 'shared');
+const AIDE = path.join(ROOT, 'aide');
 
 /* ---------- Dossier de données : à côté du programme s'il est modifiable, sinon profil utilisateur ---------- */
 function pickDataDir() {
@@ -70,6 +71,12 @@ function registerProtocol() {
   protocol.handle('app', async (req) => {
     const u = new URL(req.url);
     const rel = decodeURIComponent(u.pathname).replace(/^\/+/, '');
+    if (u.host === 'aide') {
+      // pages de l'aide (affichage intégré quand le fichier .chm ne peut pas être ouvert) : HTML et CSS uniquement
+      const b = path.join(AIDE, 'pages'), f = path.join(b, rel || 'index.html');
+      if (!inside(b, f) || !/\.(html|css)$/.test(f) || !fs.existsSync(f)) return new Response('Introuvable', { status: 404 });
+      return net.fetch(pathToFileURL(f).toString());
+    }
     const base = u.host === 'ui' ? UI : u.host === 'shared' ? SHARED : null;
     if (!base) return new Response('', { status: 404 });
     const f = path.join(base, rel || 'index.html');
@@ -441,6 +448,25 @@ h('test:purger', async (mode) => {
   log(`Base de test purgée : ${nb.lots} fichier(s) traité(s), ${nb.mesures} mesure(s) effacés — compte ${COMPTE}.`);
   send('data-changed', {});
   return Object.assign(etatTest(), { purge: nb });
+});
+
+/* ---------- Aide ----------
+   Le fichier .chm est dans app.asar (mis à jour avec l'application) ; il est écrit dans le dossier des données
+   pour que le visualiseur d'aide de Windows (hh.exe) puisse le lire, puis ouvert à la page de l'écran en cours. */
+h('aide:ouvrir', (page) => {
+  page = /^[a-z0-9_-]{1,40}$/.test(String(page || '')) ? page : 'index';
+  const src = path.join(AIDE, 'APA_Comptage_aide.chm');
+  const hh = path.join(process.env.SystemRoot || 'C:\\Windows', 'hh.exe');
+  if (process.platform !== 'win32' || !fs.existsSync(src) || !fs.existsSync(hh)) return { chm: false };
+  const dir = path.join(DATA_DIR, 'aide'), dest = path.join(dir, 'APA_Comptage_aide.chm');
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const buf = fs.readFileSync(src);
+    // écrit (et non copié) : pas de marque « fichier venant d'Internet » qui bloquerait l'affichage des pages
+    if (!fs.existsSync(dest) || !fs.readFileSync(dest).equals(buf)) fs.writeFileSync(dest, buf);
+  } catch (e) { if (!fs.existsSync(dest)) { log('Aide : copie impossible (' + e.message + ')'); return { chm: false }; } }   // aide déjà ouverte : fichier verrouillé
+  require('child_process').spawn(hh, [`ms-its:${dest}::/${page}.html`], { detached: true, stdio: 'ignore', windowsHide: false }).unref();
+  return { chm: true };
 });
 
 /* ---------- Divers ---------- */

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="keywords" content="format;CSV;colonnes;séparateur;date;LB5500">
+<title>Format du fichier du LB5500</title><link rel="stylesheet" href="aide.css"></head>
+<body>
+<h1>Format du fichier du LB5500</h1>
+<p>Le fichier exporté par le compteur est un fichier texte à colonnes (CSV). Les positions se règlent dans Configuration &gt; Fichier du LB5500 (numéros à partir de 1, colonne A = 1) :</p>
+<table><tr><th>Réglage</th><th>Valeur d'APA-V3</th></tr>
+<tr><td>Séparateur</td><td>point-virgule</td></tr>
+<tr><td>Date du comptage</td><td>ligne 1, colonne 2 (B1), format jj/mm/aaaa</td></tr>
+<tr><td>Première ligne de mesure</td><td>2</td></tr>
+<tr><td>Nom du filtre</td><td>colonne 1 (A)</td></tr>
+<tr><td>Temps de comptage</td><td>colonne 4 (D)</td></tr>
+<tr><td>Coups α / β</td><td>colonnes 6 (F) et 7 (G)</td></tr></table>
+<p>Les fichiers en UTF-8 et en Windows-1252 sont lus ; la virgule ou le point décimal sont acceptés. <span class="b">Valeurs d'APA-V3</span> remet les réglages d'origine.</p>
+<p class="voir">Voir aussi : <a href="traitement.html">Traiter les comptages</a></p>
+</body></html>

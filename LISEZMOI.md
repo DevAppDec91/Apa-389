@@ -45,6 +45,7 @@ corrections éventuelles des dates, puis **Valider et traiter** : rapports PDF, 
 npm ci
 npm test          # calculs, traitement des fichiers, base, mises à jour
 npm run test:ui   # interface de bout en bout (Xvfb)
+npm run aide      # recompile l'aide src/aide/APA_Comptage_aide.chm (chmcmd ou hhc.exe)
 npm start
 npm run build:win
 ```
@@ -62,6 +63,7 @@ Configuration → **Mode test** (mode administrateur) : mêmes fonctions que l'a
 ## Versions
 ### 1.0.3
 - Mode test (Configuration → Mode test) : base et dossiers distincts, garde-fou contre les dossiers de production, mails jamais envoyés directement, rapports marqués, purge de la base de test.
+- Aide Windows (.chm) : touche F1 ou bouton « ? », ouverte à la page de l'écran en cours (sommaire, index, recherche) ; les mêmes pages s'affichent dans l'application si le fichier ne peut pas être ouvert.
 
 ### 1.0.2
 - Aucune adresse électronique ni aucun nom de destinataire dans le programme (dépôt public).

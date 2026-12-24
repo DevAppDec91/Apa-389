@@ -4,6 +4,23 @@ const App = {
   routes: {}, stack: [], cur: null, config: {}, status: { db: {} }, modalOpen: 0, droits: { admin: false },
 
   route(name, def) { this.routes[name] = def; },
+
+  /* aide : page du fichier .chm correspondant à l'écran (et à l'onglet) en cours */
+  pageAide() {
+    const c = this.cur || { name: 'home', params: {} }, t = (c.params || {}).tab;
+    if (c.name === 'referentiel') return t === 'import' ? 'adresses' : 'referentiel';
+    if (c.name === 'config') return { maj: 'maj', base: 'synchro', admin: 'administrateur', test: 'modetest', fichier: 'format', histo: 'tracabilite', traitement: 'mails' }[t] || 'configuration';
+    return { home: 'accueil', traitement: 'traitement', historique: 'historique', etalonnage: 'etalonnage' }[c.name] || 'index';
+  },
+  async aide(page) {
+    page = page || this.pageAide();
+    let r = { chm: false };
+    try { r = await api.aide(page); } catch (e) { /* affichage intégré */ }
+    if (r.chm) return;
+    // hors Windows ou fichier .chm absent : mêmes pages affichées dans l'application
+    const m = UI.modal({ title: "Aide d'APA Comptage", wide: true, body: `<iframe src="app://aide/${page}.html" style="width:100%;height:72vh;border:0;background:#fff"></iframe>`,
+      buttons: [{ label: 'Sommaire', onClick: () => { m.el.querySelector('iframe').src = 'app://aide/index.html'; return false; } }, '|', { label: 'Fermer', cls: 'pri' }] });
+  },
   get admin() { return !!this.droits.admin; },
 
   async start() {
@@ -15,8 +32,8 @@ const App = {
     $('#b-home').onclick = () => this.home();
     $('#b-back').onclick = () => this.back();
     $('#b-quit').onclick = async () => { if (!this.occupe && await UI.confirm("Quitter l'application ?", { ok: 'Quitter', title: 'Quitter APA Comptage' })) api.quit(); };
-    $('#b-aide').onclick = () => this.go('aide');
-    document.addEventListener('keydown', e => { if (e.key === 'F1') { e.preventDefault(); this.go('aide'); } });
+    $('#b-aide').onclick = () => this.aide();
+    document.addEventListener('keydown', e => { if (e.key === 'F1') { e.preventDefault(); this.aide(); } });
     $('#st-db').onclick = () => this.go('config', { tab: 'base' });
     $('#b-ident').onclick = () => UI.info('Compte et droits', `<p>Compte Windows : <b>${esc(this.droits.compte || '?')}</b><br>Poste : <b>${esc(this.droits.poste || '')}</b></p>
       <p>Le traitement des comptages et la consultation sont ouverts à tous. Le référentiel, l'étalonnage et les réglages ne se modifient qu'en <b>mode administrateur</b> (bouton 🔑), mot de passe commun à tous les postes.</p>`);

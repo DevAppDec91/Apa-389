@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="keywords" content="mode test;essai;base de test;dossiers de test;purge;réinitialiser">
+<title>Mode test</title><link rel="stylesheet" href="aide.css"></head>
+<body>
+<h1>Mode test</h1>
+<p>Le mode test reprend toutes les fonctions de l'application avec une <b>base distincte</b> et des <b>dossiers distincts</b>, pour essayer un fichier, un réglage ou une nouvelle version sans toucher aux données réelles. Configuration &gt; <b>Mode test</b> (mode administrateur).</p>
+<h2>Fonctionnement</h2>
+<ul>
+<li><b>Base de test</b> locale au poste (<code>APA_Comptage_donnees\apa_comptage_test.sqlite</code>), jamais synchronisée. À sa création, elle reçoit une copie du référentiel et des réglages de production (APA, destinataires, étalonnage, seuils, mot de passe administrateur).</li>
+<li><b>Dossiers de test</b>, vides au départ : les configurer dans Configuration &gt; Dossiers une fois le mode test activé. Le traitement est refusé si un dossier de test est celui de la production, ou si le dossier SARA de test est dans celui de la production.</li>
+<li>Aucun mail ne part directement : il s'ouvre dans Outlook, objet préfixé <code>[TEST]</code>.</li>
+<li>Les rapports portent la mention « MODE TEST — document sans valeur ». Un bandeau orange est affiché en permanence.</li>
+<li>Le mode reste actif au redémarrage tant qu'il n'est pas quitté.</li>
+</ul>
+<h2>Purge</h2>
+<table><tr><th>Bouton</th><th>Effet</th></tr>
+<tr><td>Effacer les fichiers traités et les mesures</td><td>Vide l'historique de la base de test ; référentiel, réglages et dossiers de test conservés.</td></tr>
+<tr><td>Réinitialiser la base de test</td><td>Recrée la base avec une nouvelle copie de la production ; dossiers de test conservés.</td></tr></table>
+<p>La purge ne touche ni la base de production ni les fichiers déjà écrits dans les dossiers de test.</p>
+<p><span class="b">Revenir au mode normal</span> rebascule sur la base et les dossiers de production.</p>
+<p class="voir">Voir aussi : <a href="configuration.html">Configuration</a></p>
+</body></html>

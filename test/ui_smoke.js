@@ -91,7 +91,11 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); console.log('  
   await win.click('#b-home'); await win.click('[data-go=etalonnage]'); await win.waitForSelector('table.et'); await shot('13_etalonnage');
   ok(/α : 0,4247/.test(await win.textContent('#c-r')), 'calcul de contrôle : 0,4247 Bq/filtre');
   await win.click('#b-home'); await win.click('[data-go=config]'); await win.click('.tabs button[data-t=maj]'); await win.waitForSelector('#mj-chk'); await shot('14_maj');
-  await win.click('#b-aide'); await win.waitForSelector('.aide'); await shot('15_aide');
+  await win.click('#b-aide'); await win.waitForSelector('.modal iframe'); await win.waitForTimeout(600); await shot('15_aide');
+  ok(/app:\/\/aide\/maj\.html$/.test(await win.getAttribute('.modal iframe', 'src')), 'aide : page de l\'écran en cours (mise à jour)');
+  const fa = win.frames().find(f => /aide\/maj\.html/.test(f.url()));
+  ok(fa && /Mise à jour de l'application/.test(await fa.textContent('h1')), 'aide : page affichée dans l\'application');
+  await win.click('.modal .btn.pri');
   // second traitement de la même semaine : rien n'est écrasé
   fs.writeFileSync(path.join(C.resultats, 'LB5500-1', 'S49_bis.csv'), l1 + 'A01 Bat 387 Hall camion;1;;600.00;;150;2000\r\n');
   await win.click('#b-home'); await win.click('[data-go=traitement]'); await win.waitForSelector('.lot');
