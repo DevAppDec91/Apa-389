@@ -2,7 +2,7 @@
 /* APA Comptage : traitement des comptages des aérosols prélevés sur filtre (APA) mesurés sur les LB5500,
    remplaçant du classeur APA-V3.xlsm. Même architecture que SPRE Terrain : application portable, données à côté
    du programme, base SQLite locale synchronisée avec une base réseau, mise à jour signée par app.asar. */
-const { app, BrowserWindow, ipcMain, protocol, net, dialog, shell, Menu, screen, utilityProcess } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, session, dialog, shell, Menu, screen, utilityProcess } = require('electron');
 if (!app.requestSingleInstanceLock()) { app.exit(0); process.exit(0); }
 const path = require('path');
 const fs = require('fs');
@@ -17,7 +17,7 @@ const Trt = require('./traitement');
 const MT = require('./modetest');
 const Cles = require('./cles');
 const Mail = require('./mail');
-const Smtp = require('./smtp');
+const Ews = require('./ews');
 const Calc = require('../shared/calc');
 const Droits = require('../shared/droits');
 const Rapport = require('../shared/rapport');
@@ -259,10 +259,11 @@ h('db:remove', (t, id, ctx) => { if (!MODIFIABLES.has(t)) throw new Error('table
 /* historique : jamais le hachage du mot de passe administrateur ; le mot de passe SMTP (chiffré) est masqué */
 const sansSecret = v => v && v.valeur && v.valeur.mdp ? Object.assign({}, v, { valeur: Object.assign({}, v.valeur, { mdp: '(chiffré)' }) }) : v;
 h('db:historique', (o) => store.historique(o).filter(x => !(x.table_nom === 'params' && x.ligne_id === 'admin_mdp'))
-  .map(x => x.table_nom === 'params' && x.ligne_id === 'smtp' ? Object.assign({}, x, { avant: sansSecret(x.avant), apres: sansSecret(x.apres) }) : x));
+  .map(x => x.table_nom === 'params' && (x.ligne_id === 'ews' || x.ligne_id === 'smtp') ? Object.assign({}, x, { avant: sansSecret(x.avant), apres: sansSecret(x.apres) }) : x));
 function params() {
   const D = Calc.DEFAUTS, P = {};
   for (const k of PARAMS) { const v = store.getParam(k, null); P[k] = v && typeof v === 'object' && !Array.isArray(v) ? Object.assign({}, D[k], v) : (v ?? D[k]); }
+  if (P.traitement.mail === 'smtp') P.traitement.mail = 'exchange';   // mode SMTP de la 1.0.6 remplacé par Exchange (EWS)
   return P;
 }
 h('param:all', () => params());
@@ -422,28 +423,53 @@ h('trt:dates', (id, d) => {
   Trt.verifierSorties(l, params());
   return publicLot(l);
 });
-/* ---------- envoi SMTP par la boîte commune : réglages communs (base de production), mot de passe jamais renvoyé à l'interface ---------- */
-const smtpConf = () => Smtp.complet(prodStore.getParam('smtp', null));
-h('smtp:get', () => Smtp.public(prodStore.getParam('smtp', null)));
-h('smtp:set', (v = {}, motif) => {
-  exiger('reglages:modifier', 'modifier l\'envoi SMTP');
-  const a = smtpConf(), n = {};
-  for (const k of ['hote', 'utilisateur', 'expediteur', 'nomExpediteur', 'adresseTest']) n[k] = String(v[k] ?? a[k] ?? '').trim();
-  n.port = +v.port || 587; n.securite = Smtp.SECURITES.includes(v.securite) ? v.securite : 'starttls';
-  n.mdp = v.effacerMdp || !n.utilisateur ? null : v.mdp ? Smtp.chiffrerMdp(v.mdp) : a.mdp;
-  const pb = Smtp.controler(Object.assign({}, Smtp.DEFAUT, n), { pourEnvoi: false });
+/* ---------- envoi par la boîte commune Exchange (EWS) : réglages communs (base de production), mot de passe jamais renvoyé à l'interface ---------- */
+const ewsConf = () => Ews.complet(prodStore.getParam('ews', null));
+/* transport HTTP par le réseau de Chromium : NTLM / Negotiate / Basic avec le compte commun, certificats du magasin Windows.
+   Session dédiée, sans les identifiants Windows de la personne connectée (liste blanche NTLM volontairement sans correspondance). */
+let sesEws = null;
+function requeteEws(c, mdp) {
+  if (!sesEws) { sesEws = session.fromPartition('apa-ews'); sesEws.allowNTLMCredentialsForDomains('apa-comptage.invalid'); }
+  return xml => new Promise((res, rej) => {
+    const rq = net.request({ method: 'POST', url: c.url, session: sesEws, credentials: 'include', useSessionCookies: true, redirect: 'error' });
+    let essais = 0, fini = false;
+    const t = setTimeout(() => { if (!fini) { fini = true; rq.abort(); rej(new Error('net::ERR_TIMED_OUT')); } }, 60000);
+    rq.on('login', (info, cb) => { if (info.isProxy || ++essais > 1) return cb(); cb(c.utilisateur, mdp); });   // un seul essai : pas de verrouillage du compte
+    rq.setHeader('Content-Type', 'text/xml; charset=utf-8');
+    rq.on('response', r => {
+      const ch = []; r.on('data', d => ch.push(d));
+      r.on('end', () => { if (!fini) { fini = true; clearTimeout(t); res({ status: r.statusCode, body: Buffer.concat(ch).toString('utf8') }); } });
+      r.on('error', e => { if (!fini) { fini = true; clearTimeout(t); rej(e); } });
+    });
+    rq.on('error', e => { if (!fini) { fini = true; clearTimeout(t); rej(e); } });
+    rq.end(xml);
+  });
+}
+async function envoyerEws(m, c) {
+  if (sesEws) await sesEws.clearAuthCache();   // mot de passe éventuellement changé depuis le dernier envoi
+  let mdp; try { mdp = Ews.dechiffrerMdp(c.mdp); } catch (e) { return { ok: false, msg: 'Exchange : mot de passe enregistré illisible, le ressaisir' }; }
+  return Ews.envoyer(m, c, requeteEws(c, mdp));
+}
+h('ews:get', () => Ews.public(prodStore.getParam('ews', null)));
+h('ews:set', (v = {}, motif) => {
+  exiger('reglages:modifier', 'modifier l\'envoi Exchange');
+  const a = ewsConf(), n = {};
+  for (const k of ['utilisateur', 'expediteur', 'adresseTest']) n[k] = String(v[k] ?? a[k] ?? '').trim();
+  n.url = Ews.normUrl(v.url ?? a.url);
+  n.mdp = v.effacerMdp ? null : v.mdp ? Ews.chiffrerMdp(v.mdp) : a.mdp;
+  const pb = Ews.controler(Object.assign({}, Ews.DEFAUT, n), { pourEnvoi: false });
   if (pb.length) throw new Error(pb.join(', '));
-  prodStore.save('params', { id: 'smtp', valeur: n }, { motif: motif || 'réglages SMTP' + (v.mdp ? ' (nouveau mot de passe)' : '') });
-  log(`Réglages SMTP modifiés : ${n.hote}:${n.port} (${n.securite}), expéditeur ${n.expediteur}${v.mdp ? ', mot de passe remplacé' : ''}.`);
-  return Smtp.public(n);
+  prodStore.save('params', { id: 'ews', valeur: n }, { motif: motif || 'réglages Exchange' + (v.mdp ? ' (nouveau mot de passe)' : '') });
+  log(`Réglages Exchange modifiés : ${n.url}, compte ${n.utilisateur}, boîte ${n.expediteur}${v.mdp ? ', mot de passe remplacé' : ''}.`);
+  return Ews.public(n);
 });
-h('smtp:tester', async (adresse) => {
-  exiger('reglages:modifier', 'tester l\'envoi SMTP');
-  const c = smtpConf(), to = String(adresse || c.adresseTest || c.expediteur).trim();
+h('ews:tester', async (adresse) => {
+  exiger('reglages:modifier', 'tester l\'envoi Exchange');
+  const c = ewsConf(), to = String(adresse || c.adresseTest || c.expediteur).trim();
   if (!Calc.emailValide(to)) throw new Error('adresse du message d\'essai invalide');
-  const r = await Smtp.envoyer({ to, subject: '[ESSAI] APA Comptage — envoi par la boîte commune',
-    html: `<p>Message d'essai envoyé par APA Comptage depuis le poste ${Mail.esc(CONFIG.deviceName)} (compte ${Mail.esc(COMPTE)}), le ${new Date().toLocaleString('fr-FR')}.</p><p>Si vous le recevez, l'envoi des rapports par ${Mail.esc(c.expediteur)} fonctionne.</p>`, pieces: [] }, c);
-  log(`Essai SMTP → ${to} : ${r.msg}`);
+  const r = await envoyerEws({ to, subject: '[ESSAI] APA Comptage — envoi par la boîte commune',
+    html: `<p>Message d'essai envoyé par APA Comptage depuis le poste ${Mail.esc(CONFIG.deviceName)} (compte Windows ${Mail.esc(COMPTE)}), le ${new Date().toLocaleString('fr-FR')}.</p><p>Si vous le recevez, l'envoi des rapports par ${Mail.esc(c.expediteur)} fonctionne.</p>`, pieces: [] }, c);
+  log(`Essai Exchange → ${to} : ${r.msg}`);
   return Object.assign({ to }, r);
 });
 function destinatairesDe(installation) {
@@ -455,13 +481,13 @@ async function envoyerMails(lot, sorties, T) {
     const to = p.installation ? destinatairesDe(p.installation) : [];
     if (!to.length) { res.push({ installation: p.installation, ok: false, msg: 'aucun destinataire' }); continue; }
     const m = Mail.message({ destinataires: to, pdf: p.chemin, nomFichier: path.basename(p.chemin), signature: T.signature || COMPTE, joindre: !!T.joindrePdf });
-    // mode test : jamais d'envoi aux vrais destinataires. Outlook → message ouvert (brouillon) ; SMTP → envoyé à l'adresse de test (boîte commune par défaut)
+    // mode test : jamais d'envoi aux vrais destinataires. Outlook → message ouvert (brouillon) ; Exchange → envoyé à l'adresse de test (boîte commune par défaut)
     if (modeTest()) { m.subject = '[TEST] ' + m.subject; m.html = '<p style="color:#b45309;font-weight:bold">MODE TEST — rapport sans valeur, ne pas diffuser.</p>' + m.html; }
     let r;
-    if (T.mail === 'smtp') {
-      const c = smtpConf();
+    if (T.mail === 'exchange') {
+      const c = ewsConf();
       if (modeTest()) { const vrais = m.to; m.to = c.adresseTest || c.expediteur; m.html = `<p style="color:#b45309">Destinataires réels (non contactés en mode test) : ${Mail.esc(vrais)}</p>` + m.html; }
-      r = m.to ? await Smtp.envoyer(m, c) : { ok: false, msg: 'SMTP : adresse de la boîte commune non configurée' };
+      r = m.to ? await envoyerEws(m, c) : { ok: false, msg: 'Exchange : boîte commune non configurée (Configuration > Traitement et mails)' };
     } else r = await Mail.envoyer(m, modeTest() && T.mail === 'outlook' ? 'brouillon' : T.mail, app.getPath('temp'));
     res.push({ installation: p.installation, to: m.to, ok: r.ok, msg: r.msg });
     log(`Mail ${path.basename(p.chemin)} → ${m.to} : ${r.msg}`);

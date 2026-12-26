@@ -62,21 +62,27 @@ Release : tag `apa389-vX.Y.Z` (workflow `.github/workflows/apa-comptage.yml`). S
 Les gestionnaires se nomment dans Configuration → **Droits de modification** (administrateur). Les droits sont enregistrés dans la base (partagés entre postes) et recopiés en local (`APA_Comptage_donnees\droits.json`). Le programme contrôle chaque modification selon le rôle, pas seulement l'affichage.
 La liste des gestionnaires est **signée** avec une clé protégée par le mot de passe administrateur : modifiée hors de l'application (base ou `droits.json`), elle n'est plus reconnue. `droits.json` et les bases sont en lecture seule (attribut Windows levé par l'application le temps de ses écritures).
 
-## Envoi des rapports par une boîte commune
-Configuration → **Traitement et mails** → « Envoi des rapports » = **Boîte commune (serveur SMTP)** : les rapports partent de l'adresse commune, quel que soit le compte Windows ouvert, sans Outlook.
-- Carte **Envoi par la boîte commune (SMTP)** (administrateur) : serveur, port, sécurité (STARTTLS / SSL / aucune), adresse et nom de l'expéditeur, identifiant et mot de passe du compte commun, adresse de test. Réglages communs à tous les postes (base de production). Bouton **Envoyer un essai…**.
-- Mot de passe chiffré (AES-256-GCM) dans la base, jamais renvoyé à l'interface, masqué dans l'historique. Ce chiffrement empêche la lecture directe, pas une personne qui disposerait de la base et du programme : compte dédié à l'envoi conseillé, partage protégé par les droits Windows.
-- Certificat du serveur toujours vérifié (autorités du programme + magasin Windows, donc l'autorité interne de l'entreprise). Le serveur doit accepter l'envoi SMTP authentifié pour ce compte.
+## Envoi des rapports par une boîte commune (Exchange)
+Configuration → **Traitement et mails** → « Envoi des rapports » = **Boîte commune (Exchange)** : les rapports partent de la boîte commune du serveur Exchange de l'entreprise, quel que soit le compte Windows ouvert, sans Outlook. La copie reste dans les Éléments envoyés de la boîte commune.
+- Carte **Envoi par la boîte commune (Exchange)** (administrateur) : adresse EWS (`https://<serveur>/EWS/Exchange.asmx`), adresse de la boîte commune, identifiant (`DOMAINE\compte`) et mot de passe du compte commun, adresse de test. Réglages communs à tous les postes (base de production). Bouton **Envoyer un essai…**.
+- Authentification NTLM / Kerberos / Basic par le réseau de Chromium, avec le compte commun uniquement (jamais les identifiants Windows de la personne connectée) ; une seule tentative par envoi pour ne pas verrouiller le compte. Certificats du magasin Windows.
+- Mot de passe chiffré (AES-256-GCM) dans la base, jamais renvoyé à l'interface, masqué dans l'historique. Ce chiffrement empêche la lecture directe, pas une personne qui disposerait de la base et du programme : partage protégé par les droits Windows.
+- EWS reste disponible sur les serveurs Exchange de l'entreprise ; il est en cours d'arrêt sur Exchange Online (Microsoft 365). En cas de migration vers Microsoft 365, il faudra passer par Microsoft Graph.
 
 ## Mode test
 Configuration → **Mode test** (mode administrateur) : mêmes fonctions que l'application, sans toucher aux données réelles.
 - **Base distincte**, locale au poste (`APA_Comptage_donnees\apa_comptage_test.sqlite`), jamais synchronisée avec la base réseau. À sa création, elle reçoit une copie du référentiel et des réglages de production (APA, destinataires, étalonnage, seuils, mot de passe administrateur).
 - **Dossiers distincts**, à configurer dans Configuration → Dossiers une fois le mode test activé. Le traitement est refusé si un dossier de test est celui de la production (ou si le dossier SARA de test est dans celui de la production).
-- Aucun mail aux vrais destinataires : avec Outlook le message s'ouvre sans être envoyé ; avec la boîte commune (SMTP) il part vers l'adresse de test (la boîte commune par défaut). Objet préfixé `[TEST]`. Rapports PDF marqués « MODE TEST — document sans valeur ». Bandeau orange permanent dans l'application.
+- Aucun mail aux vrais destinataires : avec Outlook le message s'ouvre sans être envoyé ; avec la boîte commune Exchange il part vers l'adresse de test (la boîte commune par défaut). Objet préfixé `[TEST]`. Rapports PDF marqués « MODE TEST — document sans valeur ». Bandeau orange permanent dans l'application.
 - **Purge** : « Effacer les fichiers traités et les mesures » (référentiel, réglages et dossiers de test conservés) ou « Réinitialiser la base de test » (nouvelle copie de la production, dossiers de test conservés). La purge ne touche ni la base de production ni les fichiers écrits dans les dossiers de test.
 - « Revenir au mode normal » rebascule sur la base et les dossiers de production. Le mode reste actif au redémarrage tant qu'il n'est pas quitté.
 
 ## Versions
+### 1.0.7
+- La boîte commune passe par le **serveur Exchange de l'entreprise (EWS)** au lieu de SMTP : authentification NTLM/Kerberos/Basic avec le compte commun, copie dans les Éléments envoyés de la boîte commune, messages d'erreur explicites (mot de passe refusé, droit d'envoi refusé, adresse EWS introuvable, serveur injoignable, certificat).
+- Mode SMTP retiré (un réglage « SMTP » enregistré en 1.0.6 devient « Boîte commune (Exchange) », à configurer).
+- **Après la mise à jour** : l'administrateur règle la carte Exchange, envoie un essai, puis vérifie que « Envoi des rapports » vaut « Boîte commune (Exchange) ».
+
 ### 1.0.6
 - Envoi des rapports depuis une **boîte commune** par serveur SMTP (sans Outlook, indépendant de la session Windows) : réglages, mot de passe chiffré, message d'essai, messages d'erreur explicites (mot de passe refusé, serveur injoignable, certificat).
 - Mode test avec la boîte commune : rapports envoyés uniquement à l'adresse de test.
