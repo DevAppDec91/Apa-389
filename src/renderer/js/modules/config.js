@@ -49,17 +49,49 @@ const CFG = {
       { k: 'dureePose', l: 'Durée de pose par défaut', t: 'seg', opts: [{ v: '7', l: '7 jours' }, { v: '14', l: '14 jours' }] },
       { k: 'emailSara', l: 'Adresse déclarée dans les fichiers SARA (balise Email)', hint: 'Obligatoire pour traiter les mesures définitives. Se charge aussi par l\'import Excel des adresses.' },
       { k: 'nomApp', l: 'Nom d\'application SARA (balise NomApp)' },
-      { k: 'mail', l: 'Envoi des rapports', t: 'seg', wide: true, opts: [{ v: 'outlook', l: 'Envoi par Outlook' }, { v: 'brouillon', l: 'Message ouvert dans Outlook (vérifier puis envoyer)' }, { v: 'aucun', l: 'Pas d\'envoi' }] },
+      { k: 'mail', l: 'Envoi des rapports', t: 'seg', wide: true, opts: [{ v: 'smtp', l: 'Boîte commune (serveur SMTP)' }, { v: 'outlook', l: 'Envoi par Outlook de la session' }, { v: 'brouillon', l: 'Message ouvert dans Outlook (vérifier puis envoyer)' }, { v: 'aucun', l: 'Pas d\'envoi' }],
+        hint: '« Boîte commune » : les rapports partent de l\'adresse commune réglée ci-dessous, quel que soit le compte Windows ouvert, sans Outlook. Les modes Outlook utilisent la messagerie de la personne connectée.' },
       { k: 'joindrePdf', l: 'Joindre le PDF au message (en plus du lien vers le partage)', t: 'check' },
       { k: 'domaine', l: 'Domaine des adresses proposées (prénom.nom@…)' },
       { k: 'signature', l: 'Signature des messages', ph: 'compte Windows si vide' }];
-    pane.innerHTML = `<div class="card"><h3>Traitement</h3>${UI.form(F, Object.assign({}, T, { dureePose: String(T.dureePose) }))}
-      <div class="bar" style="margin-top:14px"><span class="sp"></span>${App.admin ? '<button class="btn pri" id="t-save">Enregistrer</button>' : ''}</div></div>`;
+    const S = await api.smtp();
+    const FS = [
+      { k: 'hote', l: 'Serveur SMTP', ph: 'smtp.exemple.fr' }, { k: 'port', l: 'Port', t: 'num', ph: '587' },
+      { k: 'securite', l: 'Sécurité', t: 'seg', wide: true, opts: [{ v: 'starttls', l: 'STARTTLS (port 587)' }, { v: 'ssl', l: 'SSL/TLS (port 465)' }, { v: 'aucune', l: 'Aucune (réseau interne, déconseillé)' }] },
+      { k: 'expediteur', l: 'Adresse de la boîte commune (expéditeur)', ph: 'boite.commune@exemple.fr' },
+      { k: 'nomExpediteur', l: 'Nom affiché de l\'expéditeur' },
+      { k: 'utilisateur', l: 'Identifiant du compte commun', ph: 'vide = serveur sans authentification', hint: 'Souvent l\'adresse de la boîte commune, ou DOMAINE\\compte.' },
+      { k: 'mdp', l: 'Mot de passe du compte commun', t: 'pwd', ph: S.mdpEnregistre ? '•••••••• enregistré — laisser vide pour le garder' : 'non enregistré',
+        hint: 'Stocké chiffré dans la base, jamais affiché ni renvoyé à l\'écran. Utilisez un compte dédié à l\'envoi.' },
+      { k: 'adresseTest', l: 'Adresse de test', ph: 'vide = la boîte commune', hint: 'Bouton « Envoyer un essai », et en mode test : tous les rapports y partent à la place des vrais destinataires.' }];
+    pane.innerHTML = `<div class="card"><h3>Traitement</h3><div id="t-form">${UI.form(F, Object.assign({}, T, { dureePose: String(T.dureePose) }))}</div>
+      <div class="bar" style="margin-top:14px"><span class="sp"></span>${App.admin ? '<button class="btn pri" id="t-save">Enregistrer</button>' : ''}</div></div>
+      <div class="card" id="smtp-card"><h3>Envoi par la boîte commune (SMTP)</h3>
+      <p class="muted" style="margin-top:0">Utilisé quand « Envoi des rapports » vaut « Boîte commune ». Réglages communs à tous les postes. ${S.mdpEnregistre ? '<span class="badge b-ok">mot de passe enregistré</span>' : '<span class="badge b-mut">aucun mot de passe enregistré</span>'}</p>
+      <div id="s-form">${UI.form(FS, Object.assign({}, S, { port: String(S.port) }))}</div>
+      <div class="bar" style="margin-top:14px">${App.admin ? '<button class="btn" id="s-essai">Envoyer un essai…</button>' + (S.mdpEnregistre ? '<button class="btn" id="s-eff">Effacer le mot de passe</button>' : '') : ''}<span class="sp"></span>${App.admin ? '<button class="btn pri" id="s-save">Enregistrer</button>' : ''}</div></div>`;
     UI.bind(pane);
     const s = $('#t-save', pane); if (s) s.onclick = () => {
-      const o = UI.read(pane, F); o.dureePose = +o.dureePose || 7; o.semaine = o.semaine || 'excel'; o.mail = o.mail || 'outlook';
+      const o = UI.read($('#t-form', pane), F); o.dureePose = +o.dureePose || 7; o.semaine = o.semaine || 'excel'; o.mail = o.mail || 'outlook';
       if (o.emailSara && !Calc.emailValide(o.emailSara)) return UI.toast('Adresse SARA invalide.', 'bad');
+      if (o.mail === 'smtp' && !S.hote) UI.toast('Pensez à régler le serveur SMTP de la boîte commune ci-dessous.', '', 6000);
       enregistrer('traitement', Object.assign({}, T, o), 'réglages du traitement');
+    };
+    const smtpEnreg = async (extra = {}) => {
+      const o = Object.assign(UI.read($('#s-form', pane), FS), extra); o.port = +o.port || (o.securite === 'ssl' ? 465 : 587);
+      if (o.expediteur && !Calc.emailValide(o.expediteur)) { UI.toast('Adresse de la boîte commune invalide.', 'bad'); return false; }
+      if (o.adresseTest && !Calc.emailValide(o.adresseTest)) { UI.toast('Adresse de test invalide.', 'bad'); return false; }
+      try { await api.setSmtp(o); UI.toast('Réglages SMTP enregistrés.', 'ok'); App.render(); return true; } catch (e) { UI.toast(UI.errMsg(e), 'bad', 7000); return false; }
+    };
+    const ss = $('#s-save', pane); if (ss) ss.onclick = () => smtpEnreg();
+    const se = $('#s-eff', pane); if (se) se.onclick = async () => { if (await UI.confirm('Effacer le mot de passe enregistré du compte commun ? Les envois SMTP échoueront tant qu\'un nouveau mot de passe n\'est pas saisi.', { ok: 'Effacer', danger: true })) smtpEnreg({ effacerMdp: true, mdp: '' }); };
+    const sx = $('#s-essai', pane); if (sx) sx.onclick = async () => {
+      const a = await UI.prompt('Adresse qui recevra le message d\'essai (les réglages enregistrés sont utilisés : enregistrez d\'abord vos modifications).', S.adresseTest || S.expediteur || '', { title: 'Essai d\'envoi SMTP', ok: 'Envoyer' });
+      if (!a) return;
+      sx.disabled = true; sx.textContent = 'Envoi…';
+      try { const r = await api.testerSmtp(a); UI.toast(r.ok ? `Essai envoyé à ${r.to}.` : r.msg, r.ok ? 'ok' : 'bad', 9000); }
+      catch (e) { UI.toast(UI.errMsg(e), 'bad', 7000); }
+      finally { sx.disabled = false; sx.textContent = 'Envoyer un essai…'; }
     };
   },
 
@@ -255,7 +287,7 @@ const CFG = {
       <p style="margin-top:0">Le mode test reprend toutes les fonctions de l'application avec <b>une base de données distincte</b> et <b>des dossiers distincts</b>, pour essayer un fichier, un réglage ou une nouvelle version sans toucher aux données réelles.</p>
       <ul class="small"><li>Base de test locale à ce poste (jamais synchronisée avec la base réseau). À sa création, elle reçoit une copie du référentiel et des réglages de production : APA, destinataires, étalonnage, seuils, mot de passe administrateur.</li>
         <li>Dossiers de test à configurer (Configuration → Dossiers, une fois le mode test activé) ; le traitement est refusé s'ils reprennent un dossier de la production.</li>
-        <li>Aucun envoi direct de mail : le message s'ouvre dans Outlook, marqué [TEST]. Les rapports PDF portent la mention « MODE TEST ».</li></ul>
+        <li>Aucun mail aux vrais destinataires : avec Outlook, le message s'ouvre sans être envoyé ; avec la boîte commune, il part à l'adresse de test (la boîte commune par défaut). Il est marqué [TEST] et les rapports PDF portent la mention « MODE TEST ».</li></ul>
       <div class="kv"><span>État</span><span>${e.actif ? '<span class="badge b-warn">mode test actif</span>' : '<span class="badge b-ok">mode normal</span>'}</span>
         <span>Base de test</span><span class="mono">${esc(e.fichier)}${e.existe ? ' · ' + mo2(e.taille) : ' · pas encore créée'}</span>
         ${e.actif ? `<span>Contenu</span><span>${e.lots} fichier(s) traité(s) · ${e.mesures} mesure(s)</span>

@@ -17,6 +17,7 @@ const Trt = require('./traitement');
 const MT = require('./modetest');
 const Cles = require('./cles');
 const Mail = require('./mail');
+const Smtp = require('./smtp');
 const Calc = require('../shared/calc');
 const Droits = require('../shared/droits');
 const Rapport = require('../shared/rapport');
@@ -255,7 +256,10 @@ h('db:get', (t, id) => { lisible(t); return store.get(t, id); });
 h('db:save', (t, o, ctx) => { if (!MODIFIABLES.has(t)) throw new Error('table non modifiable : ' + t); exiger('referentiel:modifier', 'modifier le référentiel'); return store.save(t, o, ctx); });
 h('db:saveMany', (t, l, ctx) => { if (!MODIFIABLES.has(t)) throw new Error('table non modifiable : ' + t); exiger('referentiel:modifier', 'modifier le référentiel'); return store.saveMany(t, l || [], ctx); });
 h('db:remove', (t, id, ctx) => { if (!MODIFIABLES.has(t)) throw new Error('table non modifiable : ' + t); exiger('referentiel:supprimer', 'supprimer des données de la base'); return store.remove(t, id, ctx); });
-h('db:historique', (o) => store.historique(o).filter(x => !(x.table_nom === 'params' && x.ligne_id === 'admin_mdp')));   // jamais le hachage du mot de passe
+/* historique : jamais le hachage du mot de passe administrateur ; le mot de passe SMTP (chiffré) est masqué */
+const sansSecret = v => v && v.valeur && v.valeur.mdp ? Object.assign({}, v, { valeur: Object.assign({}, v.valeur, { mdp: '(chiffré)' }) }) : v;
+h('db:historique', (o) => store.historique(o).filter(x => !(x.table_nom === 'params' && x.ligne_id === 'admin_mdp'))
+  .map(x => x.table_nom === 'params' && x.ligne_id === 'smtp' ? Object.assign({}, x, { avant: sansSecret(x.avant), apres: sansSecret(x.apres) }) : x));
 function params() {
   const D = Calc.DEFAUTS, P = {};
   for (const k of PARAMS) { const v = store.getParam(k, null); P[k] = v && typeof v === 'object' && !Array.isArray(v) ? Object.assign({}, D[k], v) : (v ?? D[k]); }
@@ -418,6 +422,30 @@ h('trt:dates', (id, d) => {
   Trt.verifierSorties(l, params());
   return publicLot(l);
 });
+/* ---------- envoi SMTP par la boîte commune : réglages communs (base de production), mot de passe jamais renvoyé à l'interface ---------- */
+const smtpConf = () => Smtp.complet(prodStore.getParam('smtp', null));
+h('smtp:get', () => Smtp.public(prodStore.getParam('smtp', null)));
+h('smtp:set', (v = {}, motif) => {
+  exiger('reglages:modifier', 'modifier l\'envoi SMTP');
+  const a = smtpConf(), n = {};
+  for (const k of ['hote', 'utilisateur', 'expediteur', 'nomExpediteur', 'adresseTest']) n[k] = String(v[k] ?? a[k] ?? '').trim();
+  n.port = +v.port || 587; n.securite = Smtp.SECURITES.includes(v.securite) ? v.securite : 'starttls';
+  n.mdp = v.effacerMdp || !n.utilisateur ? null : v.mdp ? Smtp.chiffrerMdp(v.mdp) : a.mdp;
+  const pb = Smtp.controler(Object.assign({}, Smtp.DEFAUT, n), { pourEnvoi: false });
+  if (pb.length) throw new Error(pb.join(', '));
+  prodStore.save('params', { id: 'smtp', valeur: n }, { motif: motif || 'réglages SMTP' + (v.mdp ? ' (nouveau mot de passe)' : '') });
+  log(`Réglages SMTP modifiés : ${n.hote}:${n.port} (${n.securite}), expéditeur ${n.expediteur}${v.mdp ? ', mot de passe remplacé' : ''}.`);
+  return Smtp.public(n);
+});
+h('smtp:tester', async (adresse) => {
+  exiger('reglages:modifier', 'tester l\'envoi SMTP');
+  const c = smtpConf(), to = String(adresse || c.adresseTest || c.expediteur).trim();
+  if (!Calc.emailValide(to)) throw new Error('adresse du message d\'essai invalide');
+  const r = await Smtp.envoyer({ to, subject: '[ESSAI] APA Comptage — envoi par la boîte commune',
+    html: `<p>Message d'essai envoyé par APA Comptage depuis le poste ${Mail.esc(CONFIG.deviceName)} (compte ${Mail.esc(COMPTE)}), le ${new Date().toLocaleString('fr-FR')}.</p><p>Si vous le recevez, l'envoi des rapports par ${Mail.esc(c.expediteur)} fonctionne.</p>`, pieces: [] }, c);
+  log(`Essai SMTP → ${to} : ${r.msg}`);
+  return Object.assign({ to }, r);
+});
 function destinatairesDe(installation) {
   return store.list('destinataires').filter(d => Calc.norm(d.installation) === Calc.norm(installation) && d.actif !== 0 && d.actif !== false && Calc.emailValide(d.email)).map(d => d.email.trim());
 }
@@ -427,9 +455,14 @@ async function envoyerMails(lot, sorties, T) {
     const to = p.installation ? destinatairesDe(p.installation) : [];
     if (!to.length) { res.push({ installation: p.installation, ok: false, msg: 'aucun destinataire' }); continue; }
     const m = Mail.message({ destinataires: to, pdf: p.chemin, nomFichier: path.basename(p.chemin), signature: T.signature || COMPTE, joindre: !!T.joindrePdf });
-    // mode test : jamais d'envoi direct, message ouvert dans Outlook et marqué [TEST]
+    // mode test : jamais d'envoi aux vrais destinataires. Outlook → message ouvert (brouillon) ; SMTP → envoyé à l'adresse de test (boîte commune par défaut)
     if (modeTest()) { m.subject = '[TEST] ' + m.subject; m.html = '<p style="color:#b45309;font-weight:bold">MODE TEST — rapport sans valeur, ne pas diffuser.</p>' + m.html; }
-    const r = await Mail.envoyer(m, modeTest() && T.mail === 'outlook' ? 'brouillon' : T.mail, app.getPath('temp'));
+    let r;
+    if (T.mail === 'smtp') {
+      const c = smtpConf();
+      if (modeTest()) { const vrais = m.to; m.to = c.adresseTest || c.expediteur; m.html = `<p style="color:#b45309">Destinataires réels (non contactés en mode test) : ${Mail.esc(vrais)}</p>` + m.html; }
+      r = m.to ? await Smtp.envoyer(m, c) : { ok: false, msg: 'SMTP : adresse de la boîte commune non configurée' };
+    } else r = await Mail.envoyer(m, modeTest() && T.mail === 'outlook' ? 'brouillon' : T.mail, app.getPath('temp'));
     res.push({ installation: p.installation, to: m.to, ok: r.ok, msg: r.msg });
     log(`Mail ${path.basename(p.chemin)} → ${m.to} : ${r.msg}`);
   }

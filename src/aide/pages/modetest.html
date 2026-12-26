@@ -9,7 +9,7 @@
 <ul>
 <li><b>Base de test</b> locale au poste (<code>APA_Comptage_donnees\apa_comptage_test.sqlite</code>), jamais synchronisée. À sa création, elle reçoit une copie du référentiel et des réglages de production (APA, destinataires, étalonnage, seuils, mot de passe administrateur).</li>
 <li><b>Dossiers de test</b>, vides au départ : les configurer dans Configuration &gt; Dossiers une fois le mode test activé. Le traitement est refusé si un dossier de test est celui de la production, ou si le dossier SARA de test est dans celui de la production.</li>
-<li>Aucun mail ne part directement : il s'ouvre dans Outlook, objet préfixé <code>[TEST]</code>.</li>
+<li>Aucun mail ne part vers les vrais destinataires : avec Outlook il s'ouvre sans être envoyé ; avec la boîte commune il part vers l'adresse de test. Objet préfixé <code>[TEST]</code>.</li>
 <li>Les rapports portent la mention « MODE TEST — document sans valeur ». Un bandeau orange est affiché en permanence.</li>
 <li>Le mode reste actif au redémarrage tant qu'il n'est pas quitté.</li>
 </ul>

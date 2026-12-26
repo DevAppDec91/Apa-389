@@ -21,7 +21,7 @@ App.route('traitement', {
 
   dessiner(v) {
     const R = this.res, P = R.params, T = P.traitement;
-    $('#t-info', v).textContent = `Semaines : ${T.semaine === 'iso' ? 'ISO 8601' : 'NO.SEMAINE Excel (comme APA-V3)'} · mails : ${{ outlook: 'envoi Outlook', brouillon: 'brouillon Outlook', aucun: 'désactivés' }[T.mail] || T.mail}`;
+    $('#t-info', v).textContent = `Semaines : ${T.semaine === 'iso' ? 'ISO 8601' : 'NO.SEMAINE Excel (comme APA-V3)'} · mails : ${{ smtp: 'boîte commune (SMTP)', outlook: 'envoi Outlook', brouillon: 'brouillon Outlook', aucun: 'désactivés' }[T.mail] || T.mail}`;
     const dos = R.dossiers.map(d => `<li class="${d.ok ? 'ok' : 'bad'}">${esc(d.lb)} : ${d.ok ? 'dossier lu' : 'dossier inaccessible'} — <span class="mono">${esc(d.dir)}</span></li>`).join('');
     const n = R.lots.length;
     const duree = this.duree || T.dureePose || 7;

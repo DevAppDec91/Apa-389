@@ -62,15 +62,26 @@ Release : tag `apa389-vX.Y.Z` (workflow `.github/workflows/apa-comptage.yml`). S
 Les gestionnaires se nomment dans Configuration → **Droits de modification** (administrateur). Les droits sont enregistrés dans la base (partagés entre postes) et recopiés en local (`APA_Comptage_donnees\droits.json`). Le programme contrôle chaque modification selon le rôle, pas seulement l'affichage.
 La liste des gestionnaires est **signée** avec une clé protégée par le mot de passe administrateur : modifiée hors de l'application (base ou `droits.json`), elle n'est plus reconnue. `droits.json` et les bases sont en lecture seule (attribut Windows levé par l'application le temps de ses écritures).
 
+## Envoi des rapports par une boîte commune
+Configuration → **Traitement et mails** → « Envoi des rapports » = **Boîte commune (serveur SMTP)** : les rapports partent de l'adresse commune, quel que soit le compte Windows ouvert, sans Outlook.
+- Carte **Envoi par la boîte commune (SMTP)** (administrateur) : serveur, port, sécurité (STARTTLS / SSL / aucune), adresse et nom de l'expéditeur, identifiant et mot de passe du compte commun, adresse de test. Réglages communs à tous les postes (base de production). Bouton **Envoyer un essai…**.
+- Mot de passe chiffré (AES-256-GCM) dans la base, jamais renvoyé à l'interface, masqué dans l'historique. Ce chiffrement empêche la lecture directe, pas une personne qui disposerait de la base et du programme : compte dédié à l'envoi conseillé, partage protégé par les droits Windows.
+- Certificat du serveur toujours vérifié (autorités du programme + magasin Windows, donc l'autorité interne de l'entreprise). Le serveur doit accepter l'envoi SMTP authentifié pour ce compte.
+
 ## Mode test
 Configuration → **Mode test** (mode administrateur) : mêmes fonctions que l'application, sans toucher aux données réelles.
 - **Base distincte**, locale au poste (`APA_Comptage_donnees\apa_comptage_test.sqlite`), jamais synchronisée avec la base réseau. À sa création, elle reçoit une copie du référentiel et des réglages de production (APA, destinataires, étalonnage, seuils, mot de passe administrateur).
 - **Dossiers distincts**, à configurer dans Configuration → Dossiers une fois le mode test activé. Le traitement est refusé si un dossier de test est celui de la production (ou si le dossier SARA de test est dans celui de la production).
-- Aucun envoi direct : le message s'ouvre dans Outlook, objet préfixé `[TEST]`. Rapports PDF marqués « MODE TEST — document sans valeur ». Bandeau orange permanent dans l'application.
+- Aucun mail aux vrais destinataires : avec Outlook le message s'ouvre sans être envoyé ; avec la boîte commune (SMTP) il part vers l'adresse de test (la boîte commune par défaut). Objet préfixé `[TEST]`. Rapports PDF marqués « MODE TEST — document sans valeur ». Bandeau orange permanent dans l'application.
 - **Purge** : « Effacer les fichiers traités et les mesures » (référentiel, réglages et dossiers de test conservés) ou « Réinitialiser la base de test » (nouvelle copie de la production, dossiers de test conservés). La purge ne touche ni la base de production ni les fichiers écrits dans les dossiers de test.
 - « Revenir au mode normal » rebascule sur la base et les dossiers de production. Le mode reste actif au redémarrage tant qu'il n'est pas quitté.
 
 ## Versions
+### 1.0.6
+- Envoi des rapports depuis une **boîte commune** par serveur SMTP (sans Outlook, indépendant de la session Windows) : réglages, mot de passe chiffré, message d'essai, messages d'erreur explicites (mot de passe refusé, serveur injoignable, certificat).
+- Mode test avec la boîte commune : rapports envoyés uniquement à l'adresse de test.
+- **Après la mise à jour** : l'administrateur règle la carte SMTP, envoie un essai, puis choisit « Boîte commune » dans « Envoi des rapports ». Tant que ce n'est pas fait, l'envoi par Outlook continue comme avant.
+
 ### 1.0.5
 - Liste des gestionnaires signée (Ed25519, clé chiffrée par le mot de passe administrateur) : une liste modifiée hors de l'application n'est plus reconnue ; clé de signature retenue par chaque poste.
 - `droits.json` en lecture seule ; mot de passe et clé toujours lus dans la base de production (aussi en mode test).

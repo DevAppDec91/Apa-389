@@ -15,7 +15,13 @@ for (const f of [path.join(C.resultats, 'LB5500-1', 'S49_def.csv'), path.join(C.
 const errors = [];
 const eq_ = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m + ' — ' + JSON.stringify(a));
 const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); console.log('  ✓ ' + m); };
+/* serveur SMTP local : reçoit les envois de la « boîte commune » */
+const recus = [];
+const srvSmtp = new (require('smtp-server').SMTPServer)({ disabledCommands: ['STARTTLS'], allowInsecureAuth: true, authMethods: ['PLAIN', 'LOGIN'], logger: false,
+  onAuth(a, s, cb) { return a.username === 'apa.commun' && a.password === 'Secret-Commun!' ? cb(null, { user: a.username }) : cb(new Error('Invalid username or password')); },
+  onData(st, s, cb) { const ch = []; st.on('data', d => ch.push(d)); st.on('end', () => { recus.push({ from: s.envelope.mailFrom.address, to: s.envelope.rcptTo.map(r => r.address), user: s.user, data: Buffer.concat(ch).toString() }); cb(); }); } });
 (async () => {
+  await new Promise(r => srvSmtp.listen(0, '127.0.0.1', r));
   fs.writeFileSync(path.join(DATA, 'config.json'), JSON.stringify({ fullscreen: false, deviceName: 'TEST', majAuto: false }));
   const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { APA_DATA_DIR: DATA, APA_UTILISATEUR: 'mcurie' }) });
   const win = await app.firstWindow(); global.W = win;
@@ -45,6 +51,19 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); console.log('  
   await win.click('[data-k=mail] button[data-v=aucun]'); await win.click('[data-k=mail] button[data-v=aucun]'); await win.click('#t-save'); await win.waitForTimeout(300);
   await win.click('.tabs button[data-t=dossiers]'); await win.waitForSelector('[data-k=resultats]'); await win.click('.tabs button[data-t=traitement]'); await win.waitForSelector('[data-k=mail]');
   ok(await win.getAttribute('[data-k=mail]', 'data-v') === 'aucun', 'réglage « Pas d\'envoi » conservé après un double clic');
+  // envoi par la boîte commune (SMTP)
+  await win.waitForSelector('#smtp-card'); await win.fill('[data-k=hote]', '127.0.0.1'); await win.fill('[data-k=port]', String(srvSmtp.server.address().port));
+  await win.click('[data-k=securite] button[data-v=aucune]'); await win.fill('[data-k=expediteur]', 'apa.commun@exemple.fr'); await win.fill('[data-k=utilisateur]', 'apa.commun');
+  await win.fill('[data-k=mdp]', 'Secret-Commun!'); await win.fill('[data-k=adresseTest]', 'controle@exemple.fr');
+  await win.click('#s-save'); await win.waitForSelector('#smtp-card .badge.b-ok'); await shot('03c_smtp');
+  ok(await win.inputValue('[data-k=mdp]') === '' && await win.inputValue('[data-k=hote]') === '127.0.0.1', 'SMTP : réglages enregistrés, mot de passe jamais réaffiché');
+  const pub = await win.evaluate(() => api.smtp());
+  ok(pub.mdpEnregistre && !('mdp' in pub) && !JSON.stringify(await win.evaluate(() => api.params())).includes('Secret'), 'SMTP : le mot de passe ne revient pas vers l\'interface');
+  const hist = JSON.stringify(await win.evaluate(() => api.historique({})));
+  ok(/\(chiffré\)/.test(hist) && !/"tag"/.test(hist), 'SMTP : mot de passe masqué dans l\'historique');
+  await win.click('#s-essai'); await win.waitForSelector('.modal #pr-x'); await win.fill('.modal #pr-x', 'essai@exemple.fr'); await win.click('.modal .btn.pri');
+  await win.waitForFunction(() => !/Envoi…/.test(document.querySelector('#s-essai').textContent), null, { timeout: 20000 });
+  ok(recus.length === 1 && recus[0].from === 'apa.commun@exemple.fr' && recus[0].to[0] === 'essai@exemple.fr' && recus[0].user === 'apa.commun', 'SMTP : essai envoyé par la boîte commune, compte authentifié');
 
   // import Excel des adresses (destinataires et adresse SARA)
   const XLSX = require('xlsx'), fx = path.join(DATA, 'adresses.xlsx'), wbx = XLSX.utils.book_new();
@@ -129,8 +148,12 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); console.log('  
   await win.click('#b-home'); await win.click('[data-go=config]'); await win.waitForSelector('[data-k=resultats]');
   for (const [k, d] of Object.entries(CT)) await win.fill(`[data-k=${k}]`, d);
   await win.click('#d-save'); await win.waitForTimeout(300);
+  await win.click('.tabs button[data-t=traitement]'); await win.waitForSelector('[data-k=mail]'); await win.click('[data-k=mail] button[data-v=smtp]'); await win.click('#t-save'); await win.waitForTimeout(300);
+  const nbRecus = recus.length;
   await win.click('#b-home'); await win.click('[data-go=traitement]'); await win.waitForSelector('.lot');
   await win.click('#t-go'); await win.click('.modal .btn.pri'); await win.waitForSelector('.modal .subcard', { timeout: 60000 }); await win.click('.modal .btn.pri');
+  const rt = recus.slice(nbRecus);
+  ok(rt.length >= 1 && rt.every(m => m.to.join() === 'controle@exemple.fr' && m.from === 'apa.commun@exemple.fr' && /MODE TEST/.test(m.data)), `mode test + SMTP : ${rt.length} message(s) [TEST] envoyé(s) à l'adresse de test seulement`);
   const pt = fs.readdirSync(CT.rapports);
   ok(pt.length === 1 && fs.readdirSync(CT.xml).length === 1 && fs.readdirSync(C.rapports).length === nbProd, 'mode test : rapport et XML dans les dossiers de test, production inchangée');
   await win.click('#b-home'); await win.waitForSelector('.tile');
@@ -177,6 +200,6 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); console.log('  
   ok(await win.evaluate(() => App.cur.name) === 'home', 'utilisateur : écran Étalonnage inaccessible');
   ok(await win.evaluate(() => api.save('apa', { nom: 'x' }).then(() => false, e => /gestionnaire requis/.test(e.message))), 'utilisateur : modification refusée par le programme');
   ok(!errors.length, 'aucune erreur dans la console' + (errors.length ? ' : ' + errors.join(' | ') : ''));
-  await app.close();
+  await app.close(); srvSmtp.close();
   console.log('✓ test d\'interface réussi — captures : ' + OUT);
 })().catch(async e => { console.error(e.message || e); try { await (global.W || {}).screenshot({ path: OUT + '/zz_echec.png' }); } catch (x) {} console.error(errors.join('\n')); process.exit(1); });

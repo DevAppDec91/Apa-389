@@ -69,6 +69,7 @@ const UI = {
         inp = `<div class="seg" data-k="${f.k}" data-t="seg" data-req="1" data-v="${esc(val)}">${o.map(x => `<button type="button" data-v="${esc(x.v)}" class="${String(x.v) === String(val) ? 'on' : ''} ${f.t === 'yn' ? 'v-' + String(x.v).toLowerCase() : ''}">${esc(x.l)}</button>`).join('')}</div>`; break; }
       case 'check': return `<div class="${cls}"><span class="lbl">&nbsp;</span><label class="chk"><input type="checkbox" data-k="${f.k}" ${v ? 'checked' : ''}> ${esc(f.l)}</label>${hint}</div>`;
       case 'dir': inp = `<div class="inrow"><input id="${id}" type="text" data-k="${f.k}" value="${esc(val)}" placeholder="${esc(f.ph || '')}"><button type="button" class="btn" data-dir="${f.k}">Parcourir…</button></div>`; break;
+      case 'pwd': inp = `<input id="${id}" type="password" autocomplete="new-password" data-k="${f.k}" value="" placeholder="${esc(f.ph || '')}">`; break;   // jamais pré-rempli
       case 'ro': inp = `<input id="${id}" type="text" readonly data-k="${f.k}" data-kb="none" value="${esc(val)}">`; break;
       case 'html': return `<div class="${cls}">${lab}${f.html || ''}</div>`;
       default: inp = `<input id="${id}" type="text" data-k="${f.k}" value="${esc(val)}" placeholder="${esc(f.ph || '')}" ${f.list ? `list="${f.list}"` : ''}>`;
@@ -104,6 +105,7 @@ const UI = {
       else if (t === 'seg' || t === 'yn') o[f.k] = el.dataset.v || '';
       else if (t === 'check') o[f.k] = el.checked;
       else if (t === 'html' || t === 'ro') continue;
+      else if (t === 'pwd') o[f.k] = el.value;   // mot de passe : pas de retouche
       else o[f.k] = el.value.trim();
     }
     return o;
@@ -124,6 +126,14 @@ UI.motif = (titre, explication) => new Promise(res => {
     onClose: () => { if (!ok) res(null); },
     buttons: [{ label: 'Annuler' }, { label: 'Valider', cls: 'pri', onClick: mm => { const v = $('#mt-x', mm.body).value.trim(); if (v.length < 3) { UI.toast('Indiquez le motif.', 'bad'); return false; } ok = true; res(v); } }] });
   setTimeout(() => { const t = $('#mt-x', m.body); if (t) t.focus(); }, 50);
+});
+/* Saisie d'une valeur : renvoie le texte ou null si annulé */
+UI.prompt = (msg, val = '', { title = 'Saisie', ok = 'Valider' } = {}) => new Promise(res => {
+  let fait = false;
+  const m = UI.modal({ title, body: `<p style="margin-top:0">${esc(msg)}</p><div class="fld"><input id="pr-x" type="text" value="${esc(val)}"></div>`,
+    onClose: () => { if (!fait) res(null); },
+    buttons: [{ label: 'Annuler' }, { label: ok, cls: 'pri', onClick: mm => { fait = true; res($('#pr-x', mm.body).value.trim()); } }] });
+  setTimeout(() => { const t = $('#pr-x', m.body); if (t) { t.focus(); t.select(); } }, 50);
 });
 /* Historique d'une ligne (ou d'une table) */
 UI.LIB_TABLES = { apa: 'APA', destinataires: 'Destinataires', lots: 'Fichiers traités', mesures: 'Mesures', params: 'Réglages' };

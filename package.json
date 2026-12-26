@@ -1,7 +1,7 @@
 {
   "name": "apa-comptage",
   "productName": "APA Comptage",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Traitement des comptages APA du LB5500 : activités α/β, rapports PDF, fichiers SARA, envoi aux installations (remplace APA-V3.xlsm)",
   "main": "src/main/main.js",
   "author": {
@@ -11,13 +11,14 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "test": "node test/test_calc.js && node test/test_traitement.js && node test/test_base.js && node test/test_modetest.js && node test/test_droits.js && node test/test_cles.js && node test/test_maj.js && node test/test_aide.js",
+    "test": "node test/test_calc.js && node test/test_traitement.js && node test/test_base.js && node test/test_modetest.js && node test/test_droits.js && node test/test_cles.js && node test/test_smtp.js && node test/test_maj.js && node test/test_aide.js",
     "test:ui": "xvfb-run -a -s \"-screen 0 1600x1000x24\" node test/ui_smoke.js",
     "lint": "eslint .",
     "build:win": "electron-builder --win dir --x64 --publish never",
     "aide": "node tools/build_aide.js"
   },
   "dependencies": {
+    "nodemailer": "^7.0.13",
     "sql.js": "^1.13.0",
     "xlsx": "^0.18.5"
   },
@@ -27,7 +28,8 @@
     "electron-builder": "^26.0.12",
     "eslint": "^9.39.5",
     "globals": "^15.15.0",
-    "playwright-core": "^1.65.2"
+    "playwright-core": "^1.65.2",
+    "smtp-server": "^3.23.3"
   },
   "build": {
     "appId": "fr.spre.apa",

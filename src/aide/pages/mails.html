@@ -1,18 +1,30 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge">
-<meta name="keywords" content="mail;Outlook;envoi;brouillon;destinataires;signature">
+<meta name="keywords" content="mail;Outlook;envoi;brouillon;destinataires;signature;SMTP;boîte commune;mot de passe;essai">
 <title>Envoi des rapports</title><link rel="stylesheet" href="aide.css"></head>
 <body>
 <h1>Envoi des rapports</h1>
-<p>Après validation, chaque rapport est envoyé aux destinataires <b>actifs</b> de son installation, par Outlook. Le message contient un lien vers le rapport sur le partage réseau (et, si l'option est cochée, le PDF en pièce jointe).</p>
+<p>Après validation, chaque rapport est envoyé aux destinataires <b>actifs</b> de son installation, soit depuis la <b>boîte commune</b> (serveur SMTP), soit par l'Outlook de la personne connectée. Le message contient un lien vers le rapport sur le partage réseau (et, si l'option est cochée, le PDF en pièce jointe).</p>
 <h2>Modes (Configuration &gt; Traitement et mails)</h2>
 <table><tr><th>Mode</th><th>Effet</th></tr>
-<tr><td>Envoi par Outlook</td><td>Le message part directement.</td></tr>
+<tr><td>Boîte commune (serveur SMTP)</td><td>Le message part directement de l'adresse commune, quel que soit le compte Windows ouvert. Outlook n'est pas utilisé.</td></tr>
+<tr><td>Envoi par Outlook de la session</td><td>Le message part directement, depuis la boîte de la personne connectée.</td></tr>
 <tr><td>Message ouvert dans Outlook</td><td>Le message s'ouvre pour vérification ; vous cliquez sur Envoyer.</td></tr>
 <tr><td>Pas d'envoi</td><td>Aucun message.</td></tr></table>
+<h2 id="smtp">Régler la boîte commune</h2>
+<p>Carte <b>Envoi par la boîte commune (SMTP)</b> sous les réglages du traitement (administrateur). Ces réglages sont communs à tous les postes.</p>
+<table><tr><th>Champ</th><th>À renseigner</th></tr>
+<tr><td>Serveur SMTP, port, sécurité</td><td>Fournis par le service informatique. En général STARTTLS sur le port 587, ou SSL/TLS sur le port 465. « Aucune » ne convient qu'à un relais interne qui n'accepte que le réseau de l'entreprise.</td></tr>
+<tr><td>Adresse de la boîte commune</td><td>Adresse d'expédition des rapports (champ « De »). Les réponses arrivent dans cette boîte.</td></tr>
+<tr><td>Nom affiché</td><td>Nom qui apparaît à côté de l'adresse chez le destinataire.</td></tr>
+<tr><td>Identifiant et mot de passe</td><td>Compte de la boîte commune. Laisser l'identifiant vide si le serveur accepte l'envoi sans authentification.</td></tr>
+<tr><td>Adresse de test</td><td>Reçoit le message d'essai et, en mode test, tous les rapports. Vide : la boîte commune elle-même.</td></tr></table>
+<p>Enregistrez, puis cliquez sur <span class="b">Envoyer un essai…</span> : un court message part vers l'adresse indiquée et le résultat s'affiche (envoyé, mot de passe refusé, serveur injoignable, certificat non reconnu…).</p>
+<div class="note"><b>Mot de passe.</b> Il est stocké chiffré dans la base, n'est jamais réaffiché et est masqué dans l'historique. Laisser le champ vide conserve le mot de passe enregistré ; <span class="b">Effacer le mot de passe</span> le supprime. Ce chiffrement empêche la lecture directe, mais une personne disposant de la base et du programme pourrait le retrouver : utilisez un compte dédié à l'envoi et protégez le partage de la base par les droits Windows. Si le mot de passe de la boîte change, saisissez le nouveau ici.</div>
+<p>Le serveur doit autoriser l'envoi SMTP authentifié pour ce compte (sur Microsoft 365 / Exchange, l'option « SMTP authentifié » de la boîte). Le certificat du serveur est vérifié avec les autorités reconnues par Windows.</p>
 <p>La case <b>Envoyer les rapports aux destinataires</b>, en bas de l'aperçu, permet de ne pas envoyer pour un traitement donné.</p>
 <p>Le résultat de chaque envoi est visible dans le détail du fichier traité (<a href="historique.html">historique</a>) ; <span class="b">Renvoyer aux destinataires</span> permet un nouvel envoi.</p>
 <div class="note">Une installation sans destinataire actif reçoit son rapport dans le dossier, mais aucun message. L'onglet <b>Contrôles</b> du référentiel les liste.</div>
-<p>En <a href="modetest.html">mode test</a>, aucun message ne part directement : il s'ouvre dans Outlook avec l'objet préfixé <code>[TEST]</code>.</p>
+<p>En <a href="modetest.html">mode test</a>, aucun message ne part vers les vrais destinataires : avec Outlook il s'ouvre sans être envoyé ; avec la boîte commune il part vers l'adresse de test, avec la liste des destinataires réels dans le texte. L'objet est préfixé <code>[TEST]</code>.</p>
 <p class="voir">Voir aussi : <a href="adresses.html">Import des adresses</a> · <a href="referentiel.html">Référentiel</a></p>
 </body></html>

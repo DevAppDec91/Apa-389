@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge">
-<meta name="keywords" content="dépannage;erreur;problème;FAQ;dossier inaccessible;Outlook">
+<meta name="keywords" content="dépannage;erreur;problème;FAQ;dossier inaccessible;Outlook;SMTP">
 <title>Questions fréquentes et dépannage</title><link rel="stylesheet" href="aide.css"></head>
 <body>
 <h1>Questions fréquentes et dépannage</h1>
@@ -17,7 +17,10 @@
 <h2>« Traitement en cours sur un autre poste »</h2>
 <p>Un autre poste traite les fichiers. Réessayer quelques minutes plus tard (un verrou abandonné est repris au bout de 15 minutes).</p>
 <h2>Un mail n'est pas parti</h2>
-<p>Le détail du fichier traité (historique) donne le motif : installation sans destinataire, Outlook indisponible… Corriger puis <span class="b">Renvoyer aux destinataires</span>.</p>
+<p>Le détail du fichier traité (historique) donne le motif : installation sans destinataire, Outlook indisponible, SMTP… Corriger puis <span class="b">Renvoyer aux destinataires</span>.</p>
+<ul><li><b>SMTP : identifiant ou mot de passe refusé</b> — le mot de passe de la boîte commune a changé, ou l'envoi SMTP authentifié n'est pas autorisé pour ce compte. Ressaisir le mot de passe (Configuration &gt; Traitement et mails) ou demander l'autorisation au service informatique.</li>
+<li><b>SMTP : serveur injoignable</b> — nom du serveur ou port erroné, ou port bloqué par le pare-feu.</li>
+<li><b>SMTP : certificat du serveur non reconnu</b> — le certificat du serveur n'est pas reconnu par Windows ; vérifier le nom du serveur (il doit correspondre au certificat).</li></ul>
 <h2>Le traitement a échoué</h2>
 <p>Rien n'a été produit ni envoyé et le fichier est resté dans le dossier du compteur : corriger la cause (message affiché) et recommencer.</p>
 <h2>L'antivirus bloque le programme</h2>

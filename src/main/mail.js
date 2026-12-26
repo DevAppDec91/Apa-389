@@ -59,4 +59,4 @@ function envoyer(msg, mode, dir = os.tmpdir()) {
     });
   });
 }
-module.exports = { message, envoyer, fileUrl, SCRIPT };
+module.exports = { message, envoyer, fileUrl, esc, SCRIPT };
